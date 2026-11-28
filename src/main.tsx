@@ -488,7 +488,7 @@ function App() {
                     reload={() => void reload(c)}
                   />
                 ))}
-              <button onClick={() => void reload(c)}>Retry sync</button>
+              <button disabled={busy} onClick={() => void reload(c)}>Retry sync</button>
             </aside>
           )}
           {view === "Week" ? (
