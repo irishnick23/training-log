@@ -1,0 +1,39 @@
+{
+  "name": "training-log",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run tests/contract.test.ts",
+    "build": "tsc --noEmit && vite build && node scripts/offline.mjs && node scripts/check-build.mjs",
+    "dev": "vite",
+    "schemas": "node --experimental-strip-types scripts/schemas.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/irishnick23/training-log.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/irishnick23/training-log/issues"
+  },
+  "homepage": "https://github.com/irishnick23/training-log#readme",
+  "private": true,
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.62.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

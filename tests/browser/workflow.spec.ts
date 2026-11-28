@@ -1,0 +1,325 @@
+import { test, expect, type Page } from "@playwright/test";
+import fixture from "../fixtures/plan.json" with { type: "json" };
+const planPath = "plans/2030-W01.json";
+async function connect(page: Page, address = "./") {
+  const files = new Map([
+    [
+      planPath,
+      {
+        sha: "one",
+        content: Buffer.from(JSON.stringify(fixture)).toString("base64"),
+      },
+    ],
+  ]);
+  const writes: string[] = [];
+  let drop = true;
+  let unauthorized = false;
+  await page.exposeFunction(
+    "mockContents",
+    async (address: string, init: RequestInit) => {
+      const url = new URL(address),
+        path = url.pathname.split("/contents/")[1];
+      let data: unknown,
+        code = 200;
+      if (unauthorized) return { code: 401, data: {} };
+      if (url.pathname.includes("/git/trees/"))
+        data = { tree: [...files].map(([path, f]) => ({ path, sha: f.sha })) };
+      else if (!path)
+        data = {
+          private: true,
+          default_branch: "main",
+          permissions: { push: true },
+        };
+      else if (init.method === "PUT") {
+        const body = JSON.parse(String(init.body));
+        writes.push(path);
+        const file = { sha: String(writes.length + 1), content: body.content };
+        files.set(path, file);
+        if (drop) {
+          drop = false;
+          return { lost: true };
+        }
+        data = { content: file };
+      } else {
+        data = files.get(path);
+        if (!data) {
+          code = 404;
+          data = {};
+        }
+      }
+      return { code, data };
+    },
+  );
+  await page.addInitScript(() => {
+    const original = window.fetch;
+    window.fetch = async (input, init = {}) => {
+      if (!String(input).startsWith("https://api.github.com/"))
+        return original(input, init);
+      if (!navigator.onLine) throw new TypeError("Offline");
+      const res = await (
+        window as unknown as {
+          mockContents: (
+            url: string,
+            i: RequestInit,
+          ) => Promise<{ lost?: boolean; code: number; data: unknown }>;
+        }
+      ).mockContents(String(input), init);
+      if (res.lost) throw new TypeError("Response interrupted");
+      return new Response(JSON.stringify(res.data), {
+        status: res.code,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+  });
+  await page.goto(address);
+  await page.getByLabel("Fine-grained token").fill("github_pat_fixture");
+  await page.getByRole("button", { name: "Connect repository" }).click();
+  await page.getByRole("button", { name: "Open 2030-W01" }).click();
+  return {
+    files,
+    writes,
+    revoke: () => {
+      unauthorized = true;
+    },
+  };
+}
+test("nonlinear lifting survives reopening and a lost acknowledgment", async ({
+  page,
+}) => {
+  const repo = await connect(page);
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: /Fixture press/ }).click();
+  await page
+    .getByRole("button", { name: "Log set", exact: true })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /Fixture squat/ }).click();
+  await page.getByRole("button", { name: /Fixture press/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Undo completion" }),
+  ).toHaveCount(1);
+  await page.reload();
+  await page.getByRole("button", { name: "Resume Fixture lift" }).click();
+  await page.getByRole("button", { name: /Fixture press/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Undo completion" }),
+  ).toHaveCount(1);
+  await page.getByRole("button", { name: "Finish workout" }).click();
+  await page.getByRole("button", { name: "Retry sync" }).click();
+  await expect(page.getByRole("button", { name: "Retry sync" })).toHaveCount(0);
+  expect(repo.writes).toHaveLength(1);
+  const s = JSON.parse(
+    Buffer.from(repo.files.get(repo.writes[0])!.content, "base64").toString(),
+  );
+  expect(s.status).toBe("partial");
+  expect(s.sets.map((v: { reps: number | null }) => v.reps)).toEqual([
+    null,
+    null,
+    4,
+    null,
+  ]);
+  expect(s.prescription).toEqual(fixture.workouts[0]);
+});
+test("running actual times and one-action complex rounds", async ({ page }) => {
+  const repo = await connect(page);
+  await page.getByRole("button", { name: /Fixture run/ }).click();
+  await page.getByText("Interval actuals").click();
+  await page.getByLabel("Distance (mi)").fill("0.25");
+  await page.getByRole("button", { name: "Log interval" }).click();
+  await page.getByText("Time and notes").click();
+  await page.getByLabel("Actual start").fill("2029-12-30T14:00");
+  await page.getByLabel("Actual end").fill("2029-12-30T14:02");
+  await page.getByRole("button", { name: "Finish workout" }).click();
+  await page.getByRole("button", { name: "Retry sync" }).click();
+  await expect(page.getByRole("button", { name: "Retry sync" })).toHaveCount(0);
+  const run = JSON.parse(
+    Buffer.from(repo.files.get(repo.writes[0])!.content, "base64").toString(),
+  );
+  expect(run.actualDate).toBe("2029-12-30");
+  expect(Date.parse(run.endedAt) - Date.parse(run.startedAt)).toBe(120000);
+  expect(run.intervals[0].paceSecPerMile).toBe(480);
+  await page.getByRole("button", { name: /Fixture complex/ }).click();
+  await page.getByLabel("Bell weight (lb)").fill("18");
+  await page.getByRole("button", { name: "Log round" }).click();
+  await page.getByRole("button", { name: "Finish workout" }).click();
+  await expect.poll(() => repo.writes.length).toBe(2);
+  const bell = JSON.parse(
+    Buffer.from(repo.files.get(repo.writes[1])!.content, "base64").toString(),
+  );
+  expect(bell.status).toBe("complete");
+  expect(bell.rounds[0].movements[0].reps).toBe(3);
+  expect(bell.rounds[0].weightLb).toBe(18);
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: /Fixture complex/ }),
+  ).toBeVisible();
+});
+import { spawn } from "node:child_process";
+test("offline shell reopens a local active workout", async ({
+  page,
+  context,
+}, info) => {
+  const port = 14800 + info.workerIndex;
+  const server = spawn(process.execPath, ["scripts/serve.mjs"], {
+    env: { ...process.env, TEST_PORT: String(port) },
+  });
+  const address = "http://127.0.0.1:" + port + "/training-log/";
+  try {
+    await expect
+      .poll(async () => {
+        try {
+          return (await fetch(address)).ok;
+        } catch {
+          return false;
+        }
+      })
+      .toBe(true);
+    await connect(page, address);
+    await page.waitForFunction(() =>
+      Boolean(navigator.serviceWorker.controller),
+    );
+    await page.getByRole("button", { name: "Start workout" }).click();
+    await page.getByRole("button", { name: /Fixture squat/ }).click();
+    await page
+      .getByRole("button", { name: "Log set", exact: true })
+      .first()
+      .click();
+    await expect(
+      page.getByText("Saved on this device", { exact: true }),
+    ).toBeVisible();
+    server.kill();
+    await expect
+      .poll(async () => {
+        try {
+          await fetch(address);
+          return false;
+        } catch {
+          return true;
+        }
+      })
+      .toBe(true);
+    await context.addInitScript(() =>
+      Object.defineProperty(navigator, "onLine", { get: () => false }),
+    );
+    await page.reload();
+    await expect(page.getByText(/Offline ·/)).toBeVisible();
+    await page.getByRole("button", { name: "Resume Fixture lift" }).click();
+    await page.getByRole("button", { name: /Fixture squat/ }).click();
+    await expect(
+      page.getByRole("button", { name: "Undo completion" }),
+    ).toHaveCount(1);
+  } finally {
+    server.kill();
+  }
+});
+import AxeBuilder from "@axe-core/playwright";
+test("mobile views, focusable controls and appearance", async ({
+  page,
+}, info) => {
+  await connect(page);
+  for (const width of [320, 390, 440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({
+      colorScheme: width === 390 ? "dark" : "light",
+      reducedMotion: "reduce",
+    });
+    await page.evaluate(() => document.fonts.ready);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: info.outputPath("week-" + width + ".png"),
+      fullPage: true,
+    });
+  }
+  async function audit(name: string) {
+    const audit = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(audit.violations.map((v) => v.id)).toEqual([]);
+    const small = await page
+      .locator("button,input,summary,select,textarea")
+      .evaluateAll((nodes) =>
+        nodes
+          .filter(
+            (n) =>
+              n.getBoundingClientRect().width > 0 &&
+              (n.getBoundingClientRect().width < 44 ||
+                n.getBoundingClientRect().height < 44),
+          )
+          .map((n) => n.textContent),
+      );
+    expect(small).toEqual([]);
+    await page.screenshot({
+      path: info.outputPath(name + ".png"),
+      fullPage: true,
+    });
+  }
+  await audit("week");
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await audit("history-empty");
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: /Fixture press/ }).click();
+  await audit("workout");
+});
+test("correcting history preserves a conflicting remote change", async ({
+  page,
+}) => {
+  const repo = await connect(page);
+  await page.getByRole("button", { name: /Fixture complex/ }).click();
+  await page.getByRole("button", { name: "Log round" }).click();
+  await page.getByRole("button", { name: "Finish workout" }).click();
+  await page.getByRole("button", { name: "Retry sync" }).click();
+  await expect(page.getByRole("button", { name: "Retry sync" })).toHaveCount(0);
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.getByRole("button", { name: /Fixture complex/ }).click();
+  const path = repo.writes[0],
+    remote = JSON.parse(
+      Buffer.from(repo.files.get(path)!.content, "base64").toString(),
+    );
+  remote.notes = "Changed on GitHub";
+  repo.files.set(path, {
+    sha: "other",
+    content: Buffer.from(JSON.stringify(remote)).toString("base64"),
+  });
+  await page.getByText("Time and notes").click();
+  await page.getByLabel("Notes", { exact: true }).fill("Local correction");
+  await page.getByRole("button", { name: "Save and close" }).click();
+  await page.getByRole("button", { name: "Compare versions" }).click();
+  await page.getByRole("button", { name: "Publish local version" }).click();
+  await expect.poll(() => repo.writes.length).toBe(2);
+  expect(repo.writes[1]).toBe(path);
+  expect(
+    JSON.parse(Buffer.from(repo.files.get(path)!.content, "base64").toString())
+      .notes,
+  ).toBe("Local correction");
+});
+test("a refreshed plan is visible and an invalid revision retains the readable plan", async ({
+  page,
+}) => {
+  const repo = await connect(page);
+  const revised = structuredClone(fixture);
+  revised.workouts[0].title = "Revised lift";
+  repo.files.set(planPath, {
+    sha: "next",
+    content: Buffer.from(JSON.stringify(revised)).toString("base64"),
+  });
+  await page.getByRole("button", { name: "Refresh from GitHub" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Revised lift" }),
+  ).toBeVisible();
+  repo.files.set(planPath, { sha: "broken", content: "e30=" });
+  await page.getByRole("button", { name: "Refresh from GitHub" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Last saved data retained",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Revised lift" }),
+  ).toBeVisible();
+  repo.revoke();
+  await page.getByRole("button", { name: "Refresh from GitHub" }).click();
+  await expect(page.getByRole("alert")).toContainText("Replace your token");
+});

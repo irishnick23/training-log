@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "example",
+  "isoWeek": "2030-W01",
+  "weekStart": "2029-12-31",
+  "weekEnd": "2030-01-06",
+  "createdAt": "2029-12-01T00:00:00Z",
+  "workouts": [
+    {
+      "id": "lift",
+      "scheduledDate": "2029-12-31",
+      "type": "strength",
+      "title": "Fixture lift",
+      "exercises": [
+        {
+          "id": "squat",
+          "name": "Fixture squat",
+          "convention": "barbellTotal",
+          "sets": 2,
+          "repsMin": 3,
+          "repsMax": 3,
+          "weightLb": 10
+        },
+        {
+          "id": "press",
+          "name": "Fixture press",
+          "convention": "perHand",
+          "sets": 2,
+          "repsMin": 4,
+          "repsMax": 6,
+          "weightLb": 5
+        }
+      ]
+    },
+    {
+      "id": "run",
+      "scheduledDate": "2030-01-01",
+      "type": "run",
+      "title": "Fixture run",
+      "mode": "outdoor",
+      "intervals": [{ "id": "work", "phase": "Work", "seconds": 120 }]
+    },
+    {
+      "id": "bell",
+      "scheduledDate": "2030-01-02",
+      "type": "complex",
+      "title": "Fixture complex",
+      "weightLb": null,
+      "rounds": 1,
+      "restSec": [30, 60],
+      "movements": [
+        {
+          "id": "swing",
+          "name": "Swing",
+          "reps": 3,
+          "basis": "total",
+          "equipment": "bell"
+        }
+      ]
+    }
+  ]
+}
