@@ -14,6 +14,7 @@ async function connect(page: Page, address = "./") {
   const writes: string[] = [];
   let drop = true;
   let unauthorized = false;
+  let barrier: Promise<void> | undefined;
   await page.exposeFunction(
     "mockContents",
     async (address: string, init: RequestInit) => {
@@ -21,6 +22,7 @@ async function connect(page: Page, address = "./") {
         path = url.pathname.split("/contents/")[1];
       let data: unknown,
         code = 200;
+      if (url.pathname.includes("/git/trees/")) await barrier;
       if (unauthorized) return { code: 401, data: {} };
       if (url.pathname.includes("/git/trees/"))
         data = { tree: [...files].map(([path, f]) => ({ path, sha: f.sha })) };
@@ -78,6 +80,13 @@ async function connect(page: Page, address = "./") {
   return {
     files,
     writes,
+    pauseRefresh: () => {
+      let release!: () => void;
+      barrier = new Promise<void>((ok) => {
+        release = ok;
+      });
+      return release;
+    },
     revoke: () => {
       unauthorized = true;
     },
@@ -203,7 +212,11 @@ test("offline shell reopens a local active workout", async ({
     );
     await page.reload();
     await expect(page.getByText(/Offline ·/)).toBeVisible();
+    await page.screenshot({ path: info.outputPath("week-offline.png") });
+    await page.getByRole("button", { name: "History", exact: true }).click();
+    await page.screenshot({ path: info.outputPath("history-offline.png") });
     await page.getByRole("button", { name: "Resume Fixture lift" }).click();
+    await page.screenshot({ path: info.outputPath("workout-offline.png") });
     await page.getByRole("button", { name: /Fixture squat/ }).click();
     await expect(
       page.getByRole("button", { name: "Undo completion" }),
@@ -322,4 +335,100 @@ test("a refreshed plan is visible and an invalid revision retains the readable p
   repo.revoke();
   await page.getByRole("button", { name: "Refresh from GitHub" }).click();
   await expect(page.getByRole("alert")).toContainText("Replace your token");
+});
+import { readPlan, start } from "../../src/contract";
+test("previous performance follows exercise identity through a substitution", async ({
+  page,
+}, info) => {
+  const repo = await connect(page);
+  const p = readPlan(fixture),
+    prior = start(p, p.workouts[0]);
+  prior.id = "prior-session";
+  prior.planId = "prior-week";
+  prior.startedAt = "2020-01-02T12:00:00Z";
+  prior.endedAt = "2020-01-02T12:10:00Z";
+  prior.actualDate = "2020-01-02";
+  prior.status = "partial";
+  prior.updatedAt = prior.endedAt;
+  Object.assign(prior.sets[2], { status: "done", weightLb: 7, reps: 5 });
+  prior.executionOrder = [prior.sets[2].id];
+  repo.files.set("workouts/2030/2030-W01/prior-session.json", {
+    sha: "prior",
+    content: Buffer.from(JSON.stringify(prior)).toString("base64"),
+  });
+  await page.getByRole("button", { name: "Refresh from GitHub" }).click();
+  await expect(
+    page.getByRole("button", { name: "Refresh from GitHub" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: /Fixture press/ }).click();
+  await expect(
+    page.getByText("Previous · 7 lb · 5 reps · Fixture press"),
+  ).toBeVisible();
+  await page.getByText("Change exercise", { exact: true }).click();
+  await page
+    .getByLabel("Substitute for remaining sets")
+    .fill("Fixture alternate");
+  await page.getByRole("button", { name: "Use substitute" }).click();
+  await expect(page.getByText("Previous · No recorded set")).toBeVisible();
+  await page.getByLabel("Weight (lb)").first().fill("8");
+  await page.getByLabel("Reps", { exact: true }).first().fill("6");
+  await page
+    .getByRole("button", { name: "Log set", exact: true })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "+ Warm-up" }).click();
+  await page.getByRole("button", { name: "Skip remaining sets" }).click();
+  await page.getByRole("button", { name: "Finish workout" }).click();
+  await page.getByRole("button", { name: "Retry sync" }).click();
+  await expect(page.getByRole("button", { name: "Retry sync" })).toHaveCount(0);
+  const s = JSON.parse(
+    Buffer.from(repo.files.get(repo.writes[0])!.content, "base64").toString(),
+  );
+  expect(s.prescription).toEqual(fixture.workouts[0]);
+  expect(s.sets[2].exerciseId).not.toBe("press");
+  expect(s.sets[2]).toMatchObject({
+    name: "Fixture alternate",
+    reps: 6,
+    weightLb: 8,
+    status: "done",
+  });
+  expect(s.sets[3].status).toBe("skipped");
+  expect(s.sets.at(-1).kind).toBe("warmup");
+  expect(s.status).toBe("partial");
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.screenshot({ path: info.outputPath("history-recorded.png") });
+});
+test("slow or unavailable GitHub leaves the local log usable", async ({
+  page,
+}, info) => {
+  const repo = await connect(page);
+  await page.getByRole("button", { name: "Previous week" }).click();
+  const release = repo.pauseRefresh();
+  await page.getByRole("button", { name: "Refresh from GitHub" }).click();
+  await expect(page.getByText("Checking for a plan…")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("week-loading.png") });
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await expect(page.getByText("Checking workout history…")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("history-loading.png") });
+  repo.revoke();
+  release();
+  await expect(page.getByRole("alert")).toContainText("Replace your token");
+  await page.screenshot({ path: info.outputPath("history-error.png") });
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Plan unavailable" }),
+  ).toBeVisible();
+  await page.screenshot({ path: info.outputPath("week-error.png") });
+  await page.getByRole("button", { name: "Open 2030-W01" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: /Fixture press/ }).click();
+  await page
+    .getByRole("button", { name: "Log set", exact: true })
+    .first()
+    .click();
+  await expect(
+    page.getByText("Saved on this device", { exact: true }),
+  ).toBeVisible();
+  await page.screenshot({ path: info.outputPath("workout-error.png") });
 });
