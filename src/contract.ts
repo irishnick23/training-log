@@ -239,27 +239,27 @@ export function start(p: Plan, w: Workout): Session {
 }
 export function outcome(s: Session) {
   const w = s.prescription;
-  const rows =
-    w.type === "strength"
-      ? s.sets.filter(
-          (r) =>
-            r.kind === "working" &&
-            r.prescriptionId &&
-            w.exercises.some(
-              (e) =>
-                e.id === r.prescriptionId &&
-                Array.from(
-                  { length: e.sets },
-                  (_, i) => e.id + "-set-" + (i + 1),
-                ).includes(r.id),
-            ),
-        )
-      : w.type === "run"
-        ? s.intervals
-        : s.rounds.slice(0, w.type === "complex" ? w.rounds : 0);
-  return rows.length && rows.every((r) => r.status === "done")
-    ? "complete"
-    : "partial";
+  let complete = false;
+  if (w.type === "strength") {
+    const done = new Set(
+      s.sets
+        .filter((r) => r.status === "done" && r.kind === "working")
+        .map((r) => r.id),
+    );
+    complete = w.exercises.every((e) =>
+      Array.from({ length: e.sets }, (_, i) => e.id + "-set-" + (i + 1)).every(
+        (id) => done.has(id),
+      ),
+    );
+  } else if (w.type === "run")
+    complete = w.intervals.every((i) =>
+      s.intervals.some((r) => r.id === i.id && r.status === "done"),
+    );
+  else if (w.type === "complex")
+    complete =
+      s.rounds.length >= w.rounds &&
+      s.rounds.slice(0, w.rounds).every((r) => r.status === "done");
+  return complete ? "complete" : "partial";
 }
 export function pace(seconds: number | null, miles: number | null) {
   return seconds && miles ? seconds / miles : null;

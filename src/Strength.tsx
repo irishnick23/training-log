@@ -14,12 +14,14 @@ export function NumberField({
   hint,
   onChange,
   decimal = true,
+  min = 0,
 }: {
   name: string;
   value: number | null;
   hint?: number | null;
   onChange: (n: number | null) => void;
   decimal?: boolean;
+  min?: number | null;
 }) {
   return (
     <label className="field">
@@ -27,7 +29,7 @@ export function NumberField({
       <input
         type="number"
         step={decimal ? "any" : "1"}
-        min={name.includes("incline") ? undefined : 0}
+        min={min ?? undefined}
         inputMode={decimal ? "decimal" : "numeric"}
         value={value ?? ""}
         placeholder={hint == null ? "—" : String(hint)}
@@ -92,6 +94,15 @@ export function Strength({
                   {e.weightLb !== null ? e.weightLb + " lb " : ""}
                   {weights[e.convention]}
                 </small>
+                {previous && open !== e.id && (
+                  <small>
+                    Previous ·{" "}
+                    {previous.weightLb == null
+                      ? ""
+                      : previous.weightLb + " lb · "}
+                    {previous.reps ?? "Unknown"} reps
+                  </small>
+                )}
               </span>
               <span className="num">
                 {
@@ -110,7 +121,7 @@ export function Strength({
                     ? (previous.weightLb == null
                         ? ""
                         : previous.weightLb + " lb · ") +
-                      previous.reps +
+                      (previous.reps ?? "Unknown") +
                       " reps · " +
                       previous.name
                     : "No recorded set"}
@@ -125,7 +136,11 @@ export function Strength({
                         <b>
                           {r.kind === "warmup" ? "Warm-up" : "Set"} {i + 1}
                         </b>
-                        <span className="meta">
+                        <span
+                          className={
+                            r.status === "done" ? "meta completed" : "meta"
+                          }
+                        >
                           {r.status === "open" ? "Unconfirmed" : r.status}
                         </span>
                       </div>

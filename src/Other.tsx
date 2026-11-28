@@ -19,7 +19,23 @@ export function Other({ s, edit }: { s: Session; edit: Edit }) {
         {w.intervals.map((p, i) => {
           const r = s.intervals[i],
             update = (fn: (v: typeof r) => void) =>
-              edit((d) => fn(d.intervals[i]));
+              edit((d) => {
+                const v = d.intervals[i];
+                fn(v);
+                if (v.status === "done" || v.status === "partial") {
+                  if (w.mode === "treadmill") {
+                    v.distanceMiles = null;
+                    v.paceSecPerMile = null;
+                  }
+                  if (
+                    w.mode === "outdoor" &&
+                    v.seconds &&
+                    v.paceSecPerMile !== r.paceSecPerMile
+                  )
+                    v.distanceMiles = null;
+                  completeMeasurements(v, w.mode);
+                }
+              });
           function confirm(status: typeof r.status) {
             edit((d) => {
               const v = d.intervals[i];
@@ -75,6 +91,7 @@ export function Other({ s, edit }: { s: Session; edit: Edit }) {
                     <>
                       <NumberField
                         name="Speed (mph)"
+                        min={0.000001}
                         value={r.speedMph}
                         hint={p.speedMph}
                         onChange={(n) =>
@@ -85,6 +102,7 @@ export function Other({ s, edit }: { s: Session; edit: Edit }) {
                       />
                       <NumberField
                         name="Treadmill incline (%)"
+                        min={null}
                         value={r.inclinePct}
                         hint={p.inclinePct}
                         onChange={(n) =>
@@ -107,6 +125,7 @@ export function Other({ s, edit }: { s: Session; edit: Edit }) {
                       />
                       <NumberField
                         name="Pace (sec/mi)"
+                        min={0.000001}
                         value={r.paceSecPerMile}
                         hint={
                           pace(r.seconds, r.distanceMiles) ?? p.paceSecPerMile

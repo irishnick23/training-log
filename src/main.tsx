@@ -149,7 +149,7 @@ function App() {
     [saving, F] = useState(false);
   const current = useRef<Entry | null>(null),
     queue = useRef(Promise.resolve()),
-    running = useRef(false),
+    running = useRef<Config | null>(null),
     generation = useRef(0),
     abortWrite = useRef(false);
   async function load(conf: Config) {
@@ -164,8 +164,9 @@ function App() {
     }
   }
   async function reload(conf: Config) {
-    if (running.current) return;
-    running.current = true;
+    if (running.current === conf) return;
+    const gen = generation.current;
+    running.current = conf;
     B(true);
     M("");
     try {
@@ -175,10 +176,11 @@ function App() {
         await refresh(conf);
       }
     } catch (e) {
-      M((e as Error).message);
+      if (gen === generation.current) M((e as Error).message);
     } finally {
+      if (gen !== generation.current) return;
       await load(conf).catch((e) => M(e.message));
-      running.current = false;
+      running.current = null;
       B(false);
     }
   }
@@ -255,7 +257,7 @@ function App() {
   const p = plans.find((p) => p.isoWeek === week),
     hist = entries
       .filter((e) => e.s.status !== "active")
-      .sort((a, b) => b.s.startedAt.localeCompare(a.s.startedAt));
+      .sort((a, b) => Date.parse(b.s.startedAt) - Date.parse(a.s.startedAt));
   const matches = (w: Workout) =>
     entries
       .filter((e) => e.s.planId === p?.id && e.s.prescription.id === w.id)
@@ -264,15 +266,20 @@ function App() {
     if (!p || !c || busyStart.current) return;
     busyStart.current = true;
     try {
-      const old = matches(w);
-      if (old) {
-        show(old);
-        return;
-      }
-      const s = start(p, w),
-        e: Entry = { s, sha: null, rev: 1, sync: "local" };
-      await save(c, e, 0);
-      show(e);
+      const entry = await navigator.locks.request(
+        "start-workout/" + c.owner + "/" + c.repo + "/" + p.id + "/" + w.id,
+        async () => {
+          const old = (await items<Entry>(c, "sessions")).find(
+            (e) => e.s.planId === p.id && e.s.prescription.id === w.id,
+          );
+          if (old) return old;
+          const s = start(p, w),
+            e: Entry = { s, sha: null, rev: 1, sync: "local" };
+          await save(c, e, 0);
+          return e;
+        },
+      );
+      show(entry);
       await load(c);
     } catch (e) {
       M((e as Error).message);
@@ -363,7 +370,8 @@ function App() {
             history={hist
               .filter(
                 (e) =>
-                  e.s.id !== active.s.id && e.s.startedAt < active.s.startedAt,
+                  e.s.id !== active.s.id &&
+                  Date.parse(e.s.startedAt) < Date.parse(active.s.startedAt),
               )
               .map((e) => e.s)}
           />
@@ -399,6 +407,24 @@ function App() {
               />
             </label>
           </details>
+          {abortWrite.current && (
+            <button
+              onClick={() => {
+                const url = URL.createObjectURL(
+                  new Blob([JSON.stringify(active.s, null, 2)], {
+                    type: "application/json",
+                  }),
+                );
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = active.s.id + ".json";
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+              }}
+            >
+              Download unsaved result
+            </button>
+          )}
           <footer>
             <small aria-live="polite">
               {abortWrite.current
@@ -525,7 +551,15 @@ function App() {
                         ) : (
                           <button className="daybutton" onClick={() => open(w)}>
                             {w.title}
-                            <small>
+                            <small
+                              className={
+                                matches(w)?.s.status === "complete"
+                                  ? "completed"
+                                  : matches(w)?.s.status === "active"
+                                    ? "active"
+                                    : undefined
+                              }
+                            >
                               {matches(w)?.s.status === "active"
                                 ? "In progress"
                                 : matches(w)?.s.status === "complete"
