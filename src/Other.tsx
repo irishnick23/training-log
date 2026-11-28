@@ -1,3 +1,4 @@
+import { StatusBadge } from "./StatusBadge";
 import { completeMeasurements, pace, type Session } from "./contract";
 import { NumberField, mark, type Edit } from "./Strength";
 
@@ -61,7 +62,7 @@ export function Other({ s, edit }: { s: Session; edit: Edit }) {
                 <b>
                   {i + 1}. {p.phase}
                 </b>
-                <small>{r.status === "open" ? "Unconfirmed" : r.status}</small>
+                <StatusBadge status={r.status} />
               </div>
               <p className="meta">
                 {[
@@ -185,7 +186,7 @@ export function Other({ s, edit }: { s: Session; edit: Edit }) {
             <div key={r.id} className="record">
               <div className="row">
                 <b>Round {i + 1}</b>
-                <small>{r.status === "open" ? "Unconfirmed" : r.status}</small>
+                <StatusBadge status={r.status} />
               </div>
               <NumberField
                 name="Bell weight (lb)"

@@ -356,3 +356,25 @@ input::placeholder {
   color: var(--muted);
   opacity: 1;
 }
+
+.status-badge {
+  display: inline-block;
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e3e8ec;
+  color: #515b62;
+  font: 450 13px/18px Geist, sans-serif;
+  vertical-align: middle;
+}
+.status-badge[data-status="active"] { background: #dae5ef; color: #485e71; }
+.status-badge:is([data-status="done"], [data-status="complete"]) { background: #dfebe2; color: #465d4e; }
+.status-badge:is([data-status="partial"], [data-status="skipped"]) { background: #f0e3da; color: #69564b; }
+.daybutton .status-badge { display: block; margin-top: 4px; }
+.meta .status-badge, .history .status-badge { margin-inline-start: 4px; }
+@media (prefers-color-scheme: dark) {
+  .status-badge { background: #30373d; color: #c5cdd3; }
+  .status-badge[data-status="active"] { background: #2e3e4d; color: #c0d2e2; }
+  .status-badge:is([data-status="done"], [data-status="complete"]) { background: #303f35; color: #c2d6c8; }
+  .status-badge:is([data-status="partial"], [data-status="skipped"]) { background: #443932; color: #deccc0; }
+}

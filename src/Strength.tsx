@@ -1,3 +1,4 @@
+import { StatusBadge } from "./StatusBadge";
 import { useState } from "react";
 import type { Session, SetRow } from "./contract";
 export type Edit = (change: (s: Session) => void) => void;
@@ -136,13 +137,7 @@ export function Strength({
                         <b>
                           {r.kind === "warmup" ? "Warm-up" : "Set"} {i + 1}
                         </b>
-                        <span
-                          className={
-                            r.status === "done" ? "meta completed" : "meta"
-                          }
-                        >
-                          {r.status === "open" ? "Unconfirmed" : r.status}
-                        </span>
+                        <StatusBadge status={r.status} />
                       </div>
                       {r.name !== e.name && (
                         <p>

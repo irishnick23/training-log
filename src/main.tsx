@@ -1,3 +1,4 @@
+import { StatusBadge } from "./StatusBadge";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -361,7 +362,7 @@ function App() {
               month: "short",
               day: "numeric",
             })}{" "}
-            · {active.s.status === "active" ? "In progress" : active.s.status}
+            <StatusBadge status={active.s.status} />
           </p>
           {active.s.prescription.note && <p>{active.s.prescription.note}</p>}
           <Strength
@@ -551,23 +552,7 @@ function App() {
                         ) : (
                           <button className="daybutton" onClick={() => open(w)}>
                             {w.title}
-                            <small
-                              className={
-                                matches(w)?.s.status === "complete"
-                                  ? "completed"
-                                  : matches(w)?.s.status === "active"
-                                    ? "active"
-                                    : undefined
-                              }
-                            >
-                              {matches(w)?.s.status === "active"
-                                ? "In progress"
-                                : matches(w)?.s.status === "complete"
-                                  ? "Completed"
-                                  : matches(w)?.s.status === "partial"
-                                    ? "Partially completed"
-                                    : "Scheduled"}
-                            </small>
+                            <StatusBadge status={matches(w)?.s.status ?? "scheduled"} />
                           </button>
                         )}
                       </div>
@@ -614,7 +599,7 @@ function App() {
                   >
                     <strong>{e.s.prescription.title}</strong>
                     <small>
-                      {e.s.actualDate} · {e.s.status}
+                      {e.s.actualDate} <StatusBadge status={e.s.status} />
                     </small>
                   </button>
                 ))
