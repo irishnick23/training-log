@@ -23,6 +23,7 @@ import {
 } from "./storage";
 import { Strength, type Edit } from "./Strength";
 import { Conflict } from "./Conflict";
+import { Preview } from "./Preview";
 import { Other } from "./Other";
 import "./style.css";
 
@@ -135,6 +136,17 @@ function Setup({
     </>
   );
 }
+// Earlier releases created revision 1 simply by opening a schedule row.
+function untouchedPreview(e: Entry) {
+  return (
+    !e.explicitlyStarted &&
+    e.rev === 1 &&
+    e.sync === "local" &&
+    e.sha === null &&
+    e.s.status === "active" &&
+    e.s.startedAt === e.s.updatedAt
+  );
+}
 function App() {
   const [ready, setReady] = useState(false),
     [c, C] = useState<Config>(),
@@ -143,6 +155,7 @@ function App() {
     [plans, P] = useState<Plan[]>([]),
     [entries, E] = useState<Entry[]>([]),
     [week, W] = useState(isoWeek(localDate(new Date()))),
+    [preview, setPreview] = useState<Workout | null>(null),
     [active, A] = useState<Entry | null>(null),
     [message, M] = useState(""),
     [busy, B] = useState(false),
@@ -161,7 +174,7 @@ function App() {
     ]);
     if (gen === generation.current) {
       P(p);
-      E(e);
+      E(e.filter((entry) => !untouchedPreview(entry)));
     }
   }
   async function reload(conf: Config) {
@@ -211,6 +224,7 @@ function App() {
   function show(e: Entry | null) {
     current.current = e;
     abortWrite.current = false;
+    setPreview(null);
     A(e);
     window.scrollTo(0, 0);
   }
@@ -273,10 +287,17 @@ function App() {
           const old = (await items<Entry>(c, "sessions")).find(
             (e) => e.s.planId === p.id && e.s.prescription.id === w.id,
           );
-          if (old) return old;
+          if (old && !untouchedPreview(old)) return old;
           const s = start(p, w),
-            e: Entry = { s, sha: null, rev: 1, sync: "local" };
-          await save(c, e, 0);
+            e: Entry = {
+              s,
+              explicitlyStarted: true,
+              sha: null,
+              rev: (old?.rev ?? 0) + 1,
+              sync: "local",
+            };
+          if (old) s.id = old.s.id;
+          await save(c, e, old?.rev ?? 0);
           return e;
         },
       );
@@ -303,7 +324,7 @@ function App() {
   );
   return (
     <main>
-      {!active && (
+      {!active && !preview && (
         <header>
           <span className="brand">Training Log</span>
           {c && !active && !setup && (
@@ -349,6 +370,28 @@ function App() {
               Disconnect repository
             </button>
           )}
+        </>
+      ) : preview ? (
+        <>
+          <button className="back" onClick={() => show(null)}>
+            ← Week
+          </button>
+          <h1>{preview.title}</h1>
+          <p className="meta">
+            {when(preview.scheduledDate, {
+              weekday: "long",
+              month: "short",
+              day: "numeric",
+            })}{" "}
+            <StatusBadge status="scheduled" />
+          </p>
+          {preview.note && <p>{preview.note}</p>}
+          <Preview workout={preview} />
+          <footer>
+            <button className="primary" onClick={() => open(preview)}>
+              Start workout
+            </button>
+          </footer>
         </>
       ) : active ? (
         <>
@@ -488,7 +531,9 @@ function App() {
                     reload={() => void reload(c)}
                   />
                 ))}
-              <button disabled={busy} onClick={() => void reload(c)}>Retry sync</button>
+              <button disabled={busy} onClick={() => void reload(c)}>
+                Retry sync
+              </button>
             </aside>
           )}
           {view === "Week" ? (
@@ -550,9 +595,21 @@ function App() {
                             <small>{w.note}</small>
                           </>
                         ) : (
-                          <button className="daybutton" onClick={() => open(w)}>
+                          <button
+                            className="daybutton"
+                            onClick={() => {
+                              const e = matches(w);
+                              if (e) show(e);
+                              else {
+                                setPreview(w);
+                                window.scrollTo(0, 0);
+                              }
+                            }}
+                          >
                             {w.title}
-                            <StatusBadge status={matches(w)?.s.status ?? "scheduled"} />
+                            <StatusBadge
+                              status={matches(w)?.s.status ?? "scheduled"}
+                            />
                           </button>
                         )}
                       </div>

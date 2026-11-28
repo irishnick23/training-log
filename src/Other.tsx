@@ -1,8 +1,13 @@
 import { StatusBadge } from "./StatusBadge";
-import { completeMeasurements, pace, type Session } from "./contract";
+import {
+  completeMeasurements,
+  pace,
+  type Session,
+  type Workout,
+} from "./contract";
 import { NumberField, mark, type Edit } from "./Strength";
 
-function duration(sec: number) {
+export function duration(sec: number) {
   const m = Math.floor(sec / 60);
   return m + "m" + (sec % 60 ? " " + (sec % 60) + "s" : "");
 }
@@ -64,17 +69,7 @@ export function Other({ s, edit }: { s: Session; edit: Edit }) {
                 </b>
                 <StatusBadge status={r.status} />
               </div>
-              <p className="meta">
-                {[
-                  duration(p.seconds),
-                  p.speedMph && p.speedMph + " mph",
-                  p.inclinePct != null ? p.inclinePct + "% incline" : null,
-                  p.paceSecPerMile && duration(p.paceSecPerMile) + "/mi",
-                  p.hrBpm && p.hrBpm.join("–") + " bpm",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
+              <p className="meta">{intervalTarget(p)}</p>
               <details>
                 <summary>Interval actuals</summary>
                 <div className="fields">
@@ -158,27 +153,7 @@ export function Other({ s, edit }: { s: Session; edit: Edit }) {
   if (w.type === "complex")
     return (
       <section>
-        <h2>Movement sequence</h2>
-        <ol className="sequence">
-          {w.movements.map((m) => (
-            <li key={m.id}>
-              <strong>{m.name}</strong>
-              <small>
-                {m.reps} reps ·{" "}
-                {m.basis === "unconfirmed"
-                  ? "rep convention unconfirmed"
-                  : m.basis}
-                {m.equipment === "bodyweight" ? " · bodyweight" : ""}
-              </small>
-            </li>
-          ))}
-        </ol>
-        <p>
-          {w.rounds} rounds · Rest {w.restSec.map(duration).join("–")} ·{" "}
-          {w.weightLb == null
-            ? "Bell weight unconfirmed"
-            : w.weightLb + " lb bell"}
-        </p>
+        <ComplexPrescription w={w} />
         {s.rounds.map((r, i) => {
           const update = (fn: (v: typeof r) => void) =>
             edit((d) => fn(d.rounds[i]));
@@ -309,4 +284,49 @@ export function Other({ s, edit }: { s: Session; edit: Edit }) {
       </section>
     );
   return null;
+}
+
+export function intervalTarget(
+  p: Extract<Workout, { type: "run" }>["intervals"][number],
+) {
+  return [
+    duration(p.seconds),
+    p.speedMph && p.speedMph + " mph",
+    p.inclinePct != null ? p.inclinePct + "% incline" : null,
+    p.paceSecPerMile && duration(p.paceSecPerMile) + "/mi",
+    p.hrBpm && p.hrBpm.join("–") + " bpm",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+export function ComplexPrescription({
+  w,
+}: {
+  w: Extract<Workout, { type: "complex" }>;
+}) {
+  return (
+    <>
+      <h2>Movement sequence</h2>
+      <ol className="sequence">
+        {w.movements.map((m) => (
+          <li key={m.id}>
+            <strong>{m.name}</strong>
+            <small>
+              {m.reps} reps ·{" "}
+              {m.basis === "unconfirmed"
+                ? "rep convention unconfirmed"
+                : m.basis}
+              {m.equipment === "bodyweight" ? " · bodyweight" : ""}
+            </small>
+          </li>
+        ))}
+      </ol>
+      <p>
+        {w.rounds} rounds · Rest {w.restSec.map(duration).join("–")} ·{" "}
+        {w.weightLb == null
+          ? "Bell weight unconfirmed"
+          : w.weightLb + " lb bell"}
+      </p>
+    </>
+  );
 }

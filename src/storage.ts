@@ -12,6 +12,7 @@ export type Config = {
   branch: string;
 };
 export type Entry = {
+  explicitlyStarted?: true;
   s: Session;
   rev: number;
   sha: string | null;

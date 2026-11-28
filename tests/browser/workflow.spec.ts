@@ -132,6 +132,7 @@ test("nonlinear lifting survives reopening and a lost acknowledgment", async ({
 test("running actual times and one-action complex rounds", async ({ page }) => {
   const repo = await connect(page);
   await page.getByRole("button", { name: /Fixture run/ }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   await page.getByText("Interval actuals").click();
   await page.getByLabel("Distance (mi)").fill("0.25");
   await page.getByRole("button", { name: "Log interval" }).click();
@@ -148,6 +149,7 @@ test("running actual times and one-action complex rounds", async ({ page }) => {
   expect(Date.parse(run.endedAt) - Date.parse(run.startedAt)).toBe(120000);
   expect(run.intervals[0].paceSecPerMile).toBe(480);
   await page.getByRole("button", { name: /Fixture complex/ }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   await page.getByLabel("Bell weight (lb)").fill("18");
   await page.getByRole("button", { name: "Log round" }).click();
   await page.getByRole("button", { name: "Finish workout" }).click();
@@ -283,6 +285,7 @@ test("correcting history preserves a conflicting remote change", async ({
 }) => {
   const repo = await connect(page);
   await page.getByRole("button", { name: /Fixture complex/ }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
   await page.getByRole("button", { name: "Log round" }).click();
   await page.getByRole("button", { name: "Finish workout" }).click();
   await page.getByRole("button", { name: "Retry sync" }).click();
@@ -431,4 +434,56 @@ test("slow or unavailable GitHub leaves the local log usable", async ({
     page.getByText("Saved on this device", { exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath("workout-error.png") });
+});
+test("preview leaves no session and legacy accidental starts return to scheduled", async ({
+  page,
+}, info) => {
+  const repo = await connect(page);
+  const row = (title: string) =>
+    page.locator(".daybutton").filter({ hasText: title });
+  await row("Fixture lift").click();
+  await expect(page.getByRole("heading", { name: "Exercises" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Finish workout" }),
+  ).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("preview.png") });
+  await page.getByRole("button", { name: "← Week" }).click();
+  await expect(row("Fixture lift")).toContainText("Scheduled");
+  const p = readPlan(fixture);
+  const old = p.workouts.map((w) => start(p, w));
+  old[2].notes = "Keep these notes";
+  await page.evaluate(async (sessions) => {
+    const db = await new Promise<IDBDatabase>((ok, no) => {
+      const req = indexedDB.open("personal-training-log", 1);
+      req.onsuccess = () => ok(req.result);
+      req.onerror = () => no(req.error);
+    });
+    const tx = db.transaction("sessions", "readwrite"),
+      store = tx.objectStore("sessions");
+    const count = await new Promise<number>((ok) => {
+      const r = store.count();
+      r.onsuccess = () => ok(r.result);
+    });
+    if (count !== 0) throw Error("Preview wrote a session");
+    for (const s of sessions)
+      store.put(
+        { s, rev: s.notes ? 2 : 1, sha: null, sync: "local" },
+        "irishnick23/training-data/" + s.id,
+      );
+    await new Promise<void>((ok, no) => {
+      tx.oncomplete = () => ok();
+      tx.onabort = () => no(tx.error);
+    });
+    db.close();
+  }, old);
+  await page.reload();
+  await page.getByRole("button", { name: "Open 2030-W01" }).click();
+  await expect(row("Fixture lift")).toContainText("Scheduled");
+  await expect(row("Fixture run")).toContainText("Scheduled");
+  await expect(row("Fixture complex")).toContainText("In progress");
+  await row("Fixture run").click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: "← Week" }).click();
+  await expect(row("Fixture run")).toContainText("In progress");
+  expect(repo.writes).toHaveLength(0);
 });
