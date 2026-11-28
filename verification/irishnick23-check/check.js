@@ -1,5 +1,5 @@
 const branch = "verification/browser-spike";
-const root = "https://api.github.com/repos/nick-wh/training-data";
+const root = "https://api.github.com/repos/irishnick23/training-data";
 const planPath = "plans/2099-W01.json";
 const status = document.querySelector("pre");
 const button = document.querySelector("button");
