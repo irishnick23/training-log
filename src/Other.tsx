@@ -231,24 +231,59 @@ export function Other({ s, edit }: { s: Session; edit: Edit }) {
                   Mark partial
                 </button>
               </details>
-              <button
-                onClick={() =>
-                  edit((d) => {
-                    const v = d.rounds[i];
-                    v.status = v.status === "done" ? "open" : "done";
-                    if (v.status === "done") {
-                      v.weightLb ??=
-                        w.weightLb ?? s.rounds[i - 1]?.weightLb ?? null;
-                      v.movements.forEach((m, j) => {
-                        m.reps ??= w.movements[j].reps;
+              <div className="row">
+                <button
+                  onClick={() =>
+                    edit((d) => {
+                      const v = d.rounds[i];
+                      v.status = v.status === "done" ? "open" : "done";
+                      if (v.status === "done") {
+                        v.weightLb ??=
+                          w.weightLb ?? s.rounds[i - 1]?.weightLb ?? null;
+                        v.movements.forEach((m, j) => {
+                          m.reps ??= w.movements[j].reps;
+                        });
+                      }
+                      mark(d, r.id, v.status);
+                    })
+                  }
+                >
+                  {r.status === "done" ? "Undo round" : "Log round"}
+                </button>
+                {i >= w.rounds && (
+                  <button
+                    type="button"
+                    className="quiet"
+                    aria-label={`Remove round ${i + 1}`}
+                    onClick={() => {
+                      const hasData =
+                        r.status !== "open" ||
+                        r.weightLb !== null ||
+                        r.restSec !== null ||
+                        r.movements.some(
+                          (m, j) =>
+                            m.reps !== null || m.basis !== w.movements[j].basis,
+                        );
+                      if (
+                        hasData &&
+                        !window.confirm(
+                          `Remove round ${i + 1}? Its recorded details will be lost.`,
+                        )
+                      )
+                        return;
+
+                      edit((d) => {
+                        const index = d.rounds.findIndex((v) => v.id === r.id);
+                        if (index < w.rounds) return;
+                        d.rounds.splice(index, 1);
+                        mark(d, r.id, "open");
                       });
-                    }
-                    mark(d, r.id, v.status);
-                  })
-                }
-              >
-                {r.status === "done" ? "Undo round" : "Log round"}
-              </button>
+                    }}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}
