@@ -1,3 +1,4 @@
+import { BikeWorkout } from "./Bike";
 import { StatusBadge } from "./StatusBadge";
 import {
   completeMeasurements,
@@ -13,6 +14,7 @@ export function duration(sec: number) {
 }
 export function Other({ s, edit }: { s: Session; edit: Edit }) {
   const w = s.prescription;
+  if (w.type === "bike") return <BikeWorkout w={w} s={s} edit={edit} />;
   if (w.type === "run")
     return (
       <section>

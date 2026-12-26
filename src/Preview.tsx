@@ -1,8 +1,10 @@
+import { BikeWorkout } from "./Bike";
 import type { Workout } from "./contract";
 import { ComplexPrescription, duration, intervalTarget } from "./Other";
 import { weights } from "./Strength";
 
 export function Preview({ workout: w }: { workout: Workout }) {
+  if (w.type === "bike") return <BikeWorkout w={w} />;
   if (w.type === "complex") return <ComplexPrescription w={w} />;
   if (w.type === "strength")
     return (

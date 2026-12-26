@@ -40,3 +40,34 @@ describe("portable workout data", () => {
     expect(pace(240, 0)).toBeNull();
   });
 });
+
+it("checks bike block durations and requires explicit completion", () => {
+  const p = readPlan(fixture);
+  const bike = {
+    type: "bike" as const,
+    title: "Bike",
+    id: "bike",
+    scheduledDate: p.weekStart,
+    rounds: 1,
+    repeats: 2,
+    hardSec: 20,
+    easySec: 40,
+    restSec: 30,
+    warmupSec: 180,
+    cooldownSec: 120,
+    intervals: [
+      { id: "start", phase: "Warm-up" as const, seconds: 180 },
+      { id: "efforts", phase: "Work" as const, seconds: 120 },
+      { id: "end", phase: "Cool-down" as const, seconds: 120 },
+    ],
+  };
+  const valid = readPlan({ ...p, workouts: [bike] });
+  expect(() =>
+    readPlan({ ...p, workouts: [{ ...bike, repeats: 3 }] }),
+  ).toThrow();
+  const s = start(valid, valid.workouts[0]);
+  expect(outcome(s)).toBe("partial");
+  for (const r of s.intervals) r.status = "done";
+  expect(outcome(s)).toBe("complete");
+  expect(session.parse(s).intervals).toHaveLength(3);
+});

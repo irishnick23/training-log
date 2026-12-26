@@ -67,6 +67,18 @@ const bell = z.strictObject({
 export const workout = z.discriminatedUnion("type", [
   strength,
   run,
+  z.strictObject({
+    ...common,
+    type: z.literal("bike"),
+    rounds: count.max(30),
+    repeats: count.max(60),
+    hardSec: count,
+    easySec: count,
+    restSec: count,
+    warmupSec: count,
+    cooldownSec: count,
+    intervals: z.array(interval).min(1),
+  }),
   bell,
   z.strictObject({ ...common, type: z.literal("recovery") }),
   z.strictObject({ ...common, type: z.literal("rest") }),
@@ -173,7 +185,23 @@ export function readPlan(input: unknown) {
       if (w.exercises.some((e) => e.repsMin > e.repsMax))
         throw Error("Invalid rep range.");
     }
-    if (w.type === "run") unique(w.intervals);
+    if (w.type === "run" || w.type === "bike") unique(w.intervals);
+    if (w.type === "bike") {
+      const expected: [string, number][] = [["Warm-up", w.warmupSec]];
+      for (let i = 0; i < w.rounds; i++) {
+        if (i) expected.push(["Recovery", w.restSec]);
+        expected.push(["Work", w.repeats * (w.hardSec + w.easySec)]);
+      }
+      expected.push(["Cool-down", w.cooldownSec]);
+      if (
+        expected.length !== w.intervals.length ||
+        expected.some(
+          ([phase, sec], i) =>
+            w.intervals[i].phase !== phase || w.intervals[i].seconds !== sec,
+        )
+      )
+        throw Error("Bike timing mismatch.");
+    }
     if (w.type === "complex") unique(w.movements);
   }
   return p;
@@ -210,7 +238,7 @@ export function start(p: Plan, w: Workout): Session {
           )
         : [],
     intervals:
-      w.type === "run"
+      w.type === "run" || w.type === "bike"
         ? w.intervals.map((i) => ({
             id: i.id,
             status: "open",
@@ -251,7 +279,7 @@ export function outcome(s: Session) {
         (id) => done.has(id),
       ),
     );
-  } else if (w.type === "run")
+  } else if (w.type === "run" || w.type === "bike")
     complete = w.intervals.every((i) =>
       s.intervals.some((r) => r.id === i.id && r.status === "done"),
     );
@@ -276,7 +304,7 @@ export function readSession(input: unknown) {
   if (w.type === "rest" || w.type === "recovery")
     throw Error("Unsupported workout result.");
   if (
-    w.type === "run" &&
+    (w.type === "run" || w.type === "bike") &&
     (w.intervals.length !== s.intervals.length ||
       w.intervals.some((v, i) => v.id !== s.intervals[i].id))
   )
