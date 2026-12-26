@@ -3,7 +3,13 @@ import type { Workout } from "./contract";
 import { ComplexPrescription, duration, intervalTarget } from "./Other";
 import { weights } from "./Strength";
 
-export function Preview({ workout: w }: { workout: Workout }) {
+export function Preview({
+  workout: w,
+  reasons,
+}: {
+  workout: Workout;
+  reasons?: Map<string, string>;
+}) {
   if (w.type === "bike") return <BikeWorkout w={w} />;
   if (w.type === "complex") return <ComplexPrescription w={w} />;
   if (w.type === "strength")
@@ -19,6 +25,7 @@ export function Preview({ workout: w }: { workout: Workout }) {
               {e.weightLb !== null ? e.weightLb + " lb " : ""}
               {weights[e.convention]}
             </small>
+            {reasons?.has(e.id) && <small>{reasons.get(e.id)}</small>}
           </div>
         ))}
       </section>

@@ -1,3 +1,4 @@
+import { resolveLoads } from "./progression";
 import { StatusBadge } from "./StatusBadge";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -284,11 +285,20 @@ function App() {
       const entry = await navigator.locks.request(
         "start-workout/" + c.owner + "/" + c.repo + "/" + p.id + "/" + w.id,
         async () => {
-          const old = (await items<Entry>(c, "sessions")).find(
+          const [saved, savedPlans] = await Promise.all([
+            items<Entry>(c, "sessions"),
+            items<Plan>(c, "plans"),
+          ]);
+          const old = saved.find(
             (e) => e.s.planId === p.id && e.s.prescription.id === w.id,
           );
           if (old && !untouchedPreview(old)) return old;
-          const s = start(p, w),
+          const currentPlan = savedPlans.find((x) => x.id === p.id) ?? p;
+          const target = currentPlan.workouts.find((x) => x.id === w.id) ?? w;
+          const s = start(
+              currentPlan,
+              resolveLoads(target, currentPlan, savedPlans, saved).workout,
+            ),
             e: Entry = {
               s,
               explicitlyStarted: true,
@@ -319,6 +329,15 @@ function App() {
     next =
       work.find((w) => matches(w)?.s.status === "active") ??
       work.find((w) => !matches(w));
+  const suggested =
+    preview && p
+      ? resolveLoads(
+          p.workouts.find((x) => x.id === preview.id) ?? preview,
+          p,
+          plans,
+          entries,
+        )
+      : null;
   const issues = entries.filter((e) =>
     ["pending", "failed", "conflict"].includes(e.sync),
   );
@@ -386,7 +405,10 @@ function App() {
             <StatusBadge status="scheduled" />
           </p>
           {preview.note && <p>{preview.note}</p>}
-          <Preview workout={preview} />
+          <Preview
+            workout={suggested?.workout ?? preview}
+            reasons={suggested?.reasons}
+          />
           <footer>
             <button className="primary" onClick={() => open(preview)}>
               Start workout

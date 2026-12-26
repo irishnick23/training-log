@@ -71,3 +71,124 @@ it("checks bike block durations and requires explicit completion", () => {
   expect(outcome(s)).toBe("complete");
   expect(session.parse(s).intervals).toHaveLength(3);
 });
+
+import { resolveLoads } from "../src/progression";
+import type { Entry } from "../src/storage";
+import type { Plan, Workout } from "../src/contract";
+
+describe("weekly lift progression", () => {
+  function setup() {
+    const previous = readPlan(fixture);
+    const w = previous.workouts[0];
+    if (w.type !== "strength") throw Error("Missing fixture");
+    w.exercises = w.exercises
+      .slice(0, 2)
+      .map((x, i) => ({
+        ...x,
+        sets: 3,
+        repsMin: 4,
+        repsMax: 6,
+        weightLb: 50,
+        convention: i ? "machineDisplay" : "barbellTotal",
+      }));
+    const next: Plan = {
+      ...previous,
+      id: "next",
+      isoWeek: "2030-W02",
+      weekStart: "2030-01-07",
+      weekEnd: "2030-01-13",
+      workouts: [
+        {
+          ...w,
+          scheduledDate: "2030-01-07",
+          exercises: w.exercises.map((x) => ({ ...x, weightLb: null })),
+        },
+      ],
+    };
+    const s = start(previous, w);
+    s.endedAt = s.startedAt;
+    s.status = "complete";
+    for (const r of s.sets) {
+      r.status = "done";
+      r.weightLb = 50;
+      r.reps = 6;
+      s.executionOrder.push(r.id);
+    }
+    const entry: Entry = { s, sha: null, rev: 1, sync: "pending" };
+    const resolve = (
+      workout: Workout = next.workouts[0],
+      plans = [previous, next],
+      entries = [entry],
+      plan = next,
+    ) => {
+      const result = resolveLoads(workout, plan, plans, entries).workout;
+      if (result.type !== "strength") throw Error("Expected lift");
+      return result.exercises.map((x) => x.weightLb);
+    };
+    return { s, entry, resolve, previous, next, w };
+  }
+  it("adjusts independently and uses actual loads without changing saved plans", () => {
+    const { s, resolve, next } = setup();
+    expect(resolve()).toEqual([55, 60]);
+    s.sets[1].reps = 5;
+    s.sets[4].reps = 3;
+    expect(resolve()).toEqual([50, 40]);
+    s.sets.slice(0, 3).forEach((r) => (r.weightLb = 65));
+    expect(resolve()).toEqual([65, 40]);
+    s.sets[1].reps = 3;
+    expect(resolve()).toEqual([60, 40]);
+    expect(next.workouts[0]).toMatchObject({
+      exercises: [{ weightLb: null }, { weightLb: null }],
+    });
+  });
+  it("ignores incomplete, substituted, mixed and unconfirmed results per lift", () => {
+    for (const patch of [
+      { status: "skipped" },
+      { status: "open" },
+      { kind: "warmup" },
+      { exerciseId: "other" },
+      { reps: null },
+      { weightLb: null },
+      { weightLb: 55 },
+      { convention: "perHand" },
+    ]) {
+      const { s, resolve } = setup();
+      s.status = "partial";
+      Object.assign(s.sets[0], patch);
+      expect(resolve()).toEqual([50, 60]);
+    }
+  });
+  it("keeps manual weights and avoids conflicted, active or missed sessions", () => {
+    const { w, s, entry, resolve } = setup();
+    expect(resolve(w)).toEqual([50, 50]);
+    expect(resolve(undefined, undefined, [])).toEqual([50, 50]);
+    entry.sync = "conflict";
+    expect(resolve()).toEqual([50, 50]);
+    entry.sync = "local";
+    s.status = "active";
+    s.endedAt = null;
+    expect(resolve()).toEqual([50, 50]);
+  });
+  it("carries progress over a skipped week only once and freezes started sessions", () => {
+    const { previous, next, s, entry, resolve } = setup();
+    const later = {
+      ...next,
+      id: "later",
+      weekStart: "2030-01-14",
+      weekEnd: "2030-01-20",
+      isoWeek: "2030-W03",
+    };
+    expect(resolve(undefined, [previous, next, later], [entry], later)).toEqual(
+      [55, 60],
+    );
+    const frozen = start(
+      next,
+      resolveLoads(next.workouts[0], next, [previous, next], [entry]).workout,
+    );
+    s.sets[1].reps = 4;
+    expect(resolve()).toEqual([50, 60]);
+    expect(frozen.prescription).toMatchObject({
+      exercises: [{ weightLb: 55 }, { weightLb: 60 }],
+    });
+  });
+});

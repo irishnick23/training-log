@@ -11,6 +11,11 @@ Tap a scheduled workout to preview its prescription. Start workout begins the se
 
 The Week view opens on the local ISO week. Arrows move by one week and an empty week links to available plans. Opening the app, returning to it, or Refresh from GitHub fetches current data. ChatGPT can publish new plans independently by following the private repository's AGENTS.md.
 
+## Automatic progression
+A blank load for a 3 × 4–6 lift follows the same workout and exercise IDs and load convention across consecutive weekly plans. Preview explains the target. Three confirmed working sets at one weight increase it by one step when all reach six or more, decrease it if any falls below four (unless that would reach zero), and otherwise keep it. A step is 5 lb on a barbell or per dumbbell and 10 lb on a machine.
+
+Finished sessions count lift by lift, even if another exercise was skipped. Missing weeks of training carry the last target forward without repeated increases. Mixed loads, substitutions, incomplete sets and unresolved sync conflicts do not trigger progression. Explicit plan weights take priority. Correcting a result updates future suggestions until the session starts. Targets are calculated from cached plans and results, including offline, and saved with the workout snapshot. The original weekly files stay unchanged.
+
 ## Recovery and security
 Wait for Saved on this device before closing. Completed results queue for synchronization. Reopen online to retry. For expired credentials use Repository. For conflicts, compare the local and remote JSON before choosing which version to keep. GitHub records each revision. IndexedDB and the offline shell can be evicted. Clearing site data removes the device token and any unsynchronized work. A confirmed remote result can be recovered by reconnecting.
 
