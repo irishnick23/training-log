@@ -1,3 +1,4 @@
+import { PullRefresh } from "./PullRefresh";
 import { resolveLoads } from "./progression";
 import { StatusBadge } from "./StatusBadge";
 import { useEffect, useRef, useState } from "react";
@@ -201,6 +202,11 @@ function App() {
         .then((reg) => reg?.update())
         .catch(() => {});
   }
+  async function manualRefresh() {
+    if (!c || busy) return;
+    checkForUpdate();
+    await reload(c);
+  }
   async function reload(conf: Config) {
     if (running.current === conf) return;
     const gen = generation.current;
@@ -369,6 +375,9 @@ function App() {
   );
   return (
     <main>
+      {ready && c && !setup && !active && !preview && (
+        <PullRefresh busy={busy || saving} refresh={manualRefresh} />
+      )}
       {!active && !preview && (
         <header>
           <span className="brand">Training Log</span>
@@ -727,10 +736,7 @@ function App() {
           <button
             className="quiet refresh"
             disabled={busy}
-            onClick={() => {
-              checkForUpdate();
-              void reload(c);
-            }}
+            onClick={() => void manualRefresh()}
           >
             {busy ? "Refreshing…" : "Refresh from GitHub"}
           </button>

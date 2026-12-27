@@ -378,3 +378,21 @@ input::placeholder {
   .status-badge:is([data-status="done"], [data-status="complete"]) { background: #303f35; color: #c2d6c8; }
   .status-badge:is([data-status="partial"], [data-status="skipped"]) { background: #443932; color: #deccc0; }
 }
+
+/* Keep browser reload gestures out of active workouts and forms. */
+html {
+  overscroll-behavior-y: contain;
+}
+.pull-indicator {
+  display: grid;
+  place-items: center;
+  height: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 550;
+}
+.pull-indicator[data-loading="true"] {
+  height: 44px;
+  color: var(--active);
+}
