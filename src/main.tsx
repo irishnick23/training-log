@@ -149,6 +149,22 @@ function untouchedPreview(e: Entry) {
   );
 }
 function App() {
+  const [updateReady, setUpdateReady] = useState(false);
+  useEffect(() => {
+    if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+    const workers = navigator.serviceWorker;
+    let previous = workers.controller;
+    const changed = () => {
+      if (previous && workers.controller && workers.controller !== previous)
+        setUpdateReady(true);
+      previous = workers.controller;
+    };
+    workers.addEventListener("controllerchange", changed);
+    void workers
+      .register("./sw.js", { updateViaCache: "none" })
+      .catch(() => {});
+    return () => workers.removeEventListener("controllerchange", changed);
+  }, []);
   const [ready, setReady] = useState(false),
     [c, C] = useState<Config>(),
     [setup, S] = useState(false),
@@ -177,6 +193,13 @@ function App() {
       P(p);
       E(e.filter((entry) => !untouchedPreview(entry)));
     }
+  }
+  function checkForUpdate() {
+    if (navigator.onLine && "serviceWorker" in navigator)
+      void navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => reg?.update())
+        .catch(() => {});
   }
   async function reload(conf: Config) {
     if (running.current === conf) return;
@@ -210,7 +233,10 @@ function App() {
     void reload(c);
     const again = () => {
       O(!navigator.onLine);
-      if (document.visibilityState === "visible") void reload(c);
+      if (document.visibilityState === "visible") {
+        checkForUpdate();
+        void reload(c);
+      }
     };
     window.addEventListener("online", again);
     window.addEventListener("offline", again);
@@ -701,15 +727,30 @@ function App() {
           <button
             className="quiet refresh"
             disabled={busy}
-            onClick={() => void reload(c)}
+            onClick={() => {
+              checkForUpdate();
+              void reload(c);
+            }}
           >
             {busy ? "Refreshing…" : "Refresh from GitHub"}
           </button>
+          {updateReady && (
+            <footer>
+              <button
+                className="primary"
+                disabled={busy || saving}
+                onClick={() => window.location.reload()}
+              >
+                Reload app
+              </button>
+              <small role="status">
+                A new version of Training Log is ready.
+              </small>
+            </footer>
+          )}
         </>
       )}
     </main>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
-if (import.meta.env.PROD && "serviceWorker" in navigator)
-  void navigator.serviceWorker.register("./sw.js");

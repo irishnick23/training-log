@@ -13,7 +13,12 @@ await writeFile(
 const cacheName=${JSON.stringify(name)};
 const base=new URL('./',self.location.href);
 const urls=${JSON.stringify(files)}.map(p=>new URL(p,base).href);
-self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(c=>c.addAll(urls))));
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(cacheName);
+ await cache.addAll(urls.map(url=>new Request(url,{cache:'reload'})));
+ // Switch the next navigation to the complete release, even with an older tab open.
+ await self.skipWaiting();
+})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith('training-log-')&&key!==cacheName)await caches.delete(key);
  await self.clients.claim();
