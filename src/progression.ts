@@ -4,8 +4,8 @@ import type { Entry } from "./storage";
 type Lift = Extract<Workout, { type: "strength" }>["exercises"][number];
 const eligible = (e: Lift) =>
   e.sets === 3 &&
-  e.repsMin === 4 &&
-  e.repsMax === 6 &&
+  ((e.repsMin === 4 && e.repsMax === 6) ||
+    (e.repsMin === 8 && e.repsMax === 12)) &&
   ["barbellTotal", "perHand", "machineDisplay"].includes(e.convention);
 
 // Resolve blank loads from preceding weeks only. The session snapshot freezes
@@ -24,7 +24,11 @@ export function resolveLoads(
   const exercises = w.exercises.map((e) => {
     if (e.weightLb !== null || !eligible(e)) return e;
     const matches = (x: Lift) =>
-      x.id === e.id && x.convention === e.convention && eligible(x);
+      x.id === e.id &&
+      x.convention === e.convention &&
+      x.repsMin === e.repsMin &&
+      x.repsMax === e.repsMax &&
+      eligible(x);
     let nextMonday = plan.weekStart;
     for (const p of prior) {
       if (Date.parse(nextMonday) - Date.parse(p.weekEnd) !== 86400000) break;
@@ -73,9 +77,9 @@ export function resolveLoads(
             const reps = rows.map((r) => r!.reps!);
             const step = e.convention === "machineDisplay" ? 10 : 5;
             const change =
-              Math.min(...reps) < 4 && load > step
+              Math.min(...reps) < e.repsMin && load > step
                 ? -step
-                : Math.min(...reps) >= 6
+                : Math.min(...reps) >= e.repsMax
                   ? step
                   : 0;
             const action =

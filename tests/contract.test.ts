@@ -77,20 +77,18 @@ import type { Entry } from "../src/storage";
 import type { Plan, Workout } from "../src/contract";
 
 describe("weekly lift progression", () => {
-  function setup() {
+  function setup(mixed = false) {
     const previous = readPlan(fixture);
     const w = previous.workouts[0];
     if (w.type !== "strength") throw Error("Missing fixture");
-    w.exercises = w.exercises
-      .slice(0, 2)
-      .map((x, i) => ({
-        ...x,
-        sets: 3,
-        repsMin: 4,
-        repsMax: 6,
-        weightLb: 50,
-        convention: i ? "machineDisplay" : "barbellTotal",
-      }));
+    w.exercises = w.exercises.slice(0, 2).map((x, i) => ({
+      ...x,
+      sets: 3,
+      repsMin: mixed && i ? 8 : 4,
+      repsMax: mixed && i ? 12 : 6,
+      weightLb: 50,
+      convention: i ? "machineDisplay" : "barbellTotal",
+    }));
     const next: Plan = {
       ...previous,
       id: "next",
@@ -127,6 +125,21 @@ describe("weekly lift progression", () => {
     };
     return { s, entry, resolve, previous, next, w };
   }
+  it("uses the limits for each lift in a mixed session", () => {
+    const { s, resolve, next } = setup(true);
+    for (const r of s.sets.slice(3)) r.reps = 12;
+    expect(resolve()).toEqual([55, 60]);
+    s.sets[4].reps = 11;
+    expect(resolve()).toEqual([55, 50]);
+    s.sets[4].reps = 8;
+    expect(resolve()).toEqual([55, 50]);
+    s.sets[4].reps = 7;
+    expect(resolve()).toEqual([55, 40]);
+    const workout = next.workouts[0];
+    if (workout.type !== "strength") throw Error("Missing lift");
+    Object.assign(workout.exercises[1], { repsMin: 4, repsMax: 6 });
+    expect(resolve()).toEqual([55, null]);
+  });
   it("adjusts independently and uses actual loads without changing saved plans", () => {
     const { s, resolve, next } = setup();
     expect(resolve()).toEqual([55, 60]);
