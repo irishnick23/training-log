@@ -22,8 +22,7 @@ test("pull from the top refreshes Week and History only on release", async ({
   await page.goto("./");
   await page.getByLabel("Fine-grained token").fill("github_pat_SIMULATION");
   await page.getByRole("button", { name: "Connect repository" }).click();
-  const button = page.getByRole("button", { name: "Refresh from GitHub" });
-  await expect(button).toBeEnabled();
+  await expect.poll(() => reads).toBeGreaterThan(0);
   const gesture = async (type: string, y: number) => {
     await page.evaluate(
       ({ type, y }) => {
@@ -52,6 +51,6 @@ test("pull from the top refreshes Week and History only on release", async ({
     expect(reads).toBe(before);
     await gesture("touchend", 170);
     await expect.poll(() => reads).toBe(before + 1);
-    await expect(button).toBeEnabled();
+    await expect(page.getByText("Refreshing…")).toHaveCount(0);
   }
 });

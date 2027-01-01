@@ -1,4 +1,4 @@
-import { Daily, Review } from "./Daily";
+import { Daily, DailyTargets, Review } from "./Daily";
 import { PullRefresh } from "./PullRefresh";
 import { resolveLoads } from "./progression";
 import { StatusBadge } from "./StatusBadge";
@@ -180,6 +180,8 @@ function App() {
   const [ready, setReady] = useState(false),
     [c, C] = useState<Config>(),
     [setup, S] = useState(false),
+    [settings, setSettings] = useState(false),
+    [refreshed, setRefreshed] = useState(false),
     [view, V] = useState<"Today" | "Plan" | "Progress">("Today"),
     [plans, P] = useState<Plan[]>([]),
     [entries, E] = useState<Entry[]>([]),
@@ -400,17 +402,50 @@ function App() {
   );
   return (
     <main>
-      {ready && c && !setup && !active && !preview && (
+      {ready && c && !setup && !settings && !active && !preview && (
         <PullRefresh busy={busy || saving} refresh={manualRefresh} />
       )}
       {!active && !preview && (
         <header>
           <span className="brand">Training Log</span>
-          {c && !active && !setup && (
-            <button className="quiet" onClick={() => S(true)}>
-              Repository
-            </button>
-          )}
+          {c &&
+            !active &&
+            !setup &&
+            (settings ? (
+              <button
+                className="quiet"
+                onClick={() => {
+                  setSettings(false);
+                  window.scrollTo(0, 0);
+                }}
+              >
+                Done
+              </button>
+            ) : (
+              <button
+                className="quiet gear"
+                aria-label="Settings"
+                onClick={() => {
+                  setSettings(true);
+                  setRefreshed(false);
+                  window.scrollTo(0, 0);
+                }}
+              >
+                <svg
+                  width="23"
+                  height="23"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M10 2h4l.6 2.55 2.04 1.18 2.5-.75 2 3.46-1.9 1.8v3.52l1.9 1.8-2 3.46-2.5-.75-2.04 1.18L14 22h-4l-.6-2.55-2.04-1.18-2.5.75-2-3.46 1.9-1.8v-3.52l-1.9-1.8 2-3.46 2.5.75L9.4 4.55Z" />
+                  <circle cx="12" cy="12" r="3.5" />
+                </svg>
+              </button>
+            ))}
         </header>
       )}
       {message && (
@@ -437,9 +472,10 @@ function App() {
           />
           {c && (
             <button
-              className="quiet"
+              className="quiet disconnect"
               onClick={async () => {
                 await configure();
+                setSettings(false);
                 C(undefined);
                 P([]);
                 E([]);
@@ -449,6 +485,59 @@ function App() {
               Disconnect repository
             </button>
           )}
+        </>
+      ) : settings ? (
+        <>
+          <h1>Settings</h1>
+          <section className="connections">
+            <h2>GitHub</h2>
+            <button
+              className="history row"
+              onClick={() => {
+                S(true);
+                window.scrollTo(0, 0);
+              }}
+            >
+              <span>
+                Repository settings
+                <small>
+                  {c.owner}/{c.repo}
+                </small>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button
+              className="history row"
+              disabled={busy || offline}
+              onClick={async () => {
+                await manualRefresh();
+                setRefreshed(true);
+              }}
+            >
+              {busy ? "Refreshing…" : "Refresh from GitHub"}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                width="19"
+                height="19"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              >
+                <path d="M20 10A8 8 0 1 0 19 16M20 4v6h-6" />
+              </svg>
+            </button>
+            {refreshed && !busy && !message && !offline && (
+              <small role="status">Refresh complete</small>
+            )}
+          </section>
+          <DailyTargets
+            key={journal.storage + today}
+            storage={journal.storage}
+            today={today}
+          />
         </>
       ) : preview ? (
         <>
@@ -787,7 +876,7 @@ function App() {
                   {busy
                     ? "Checking workout history…"
                     : message
-                      ? "History unavailable. Retry the refresh below."
+                      ? "History unavailable. Refresh from Settings."
                       : "Completed and partial workouts will appear here."}
                 </p>
               ) : (
@@ -819,13 +908,6 @@ function App() {
                 Resume {e.s.prescription.title}
               </button>
             ))}
-          <button
-            className="quiet refresh"
-            disabled={busy}
-            onClick={() => void manualRefresh()}
-          >
-            {busy ? "Refreshing…" : "Refresh from GitHub"}
-          </button>
           {updateReady && (
             <footer>
               <button

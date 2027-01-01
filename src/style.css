@@ -335,8 +335,49 @@ footer {
 footer small {
   margin-bottom: 5px;
 }
-.refresh {
-  margin: 14px 0;
+.gear {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  margin-right: -8px;
+  color: var(--fg);
+}
+.connections h2,
+.targets h2 {
+  margin: 28px 0 8px;
+}
+.connections .history {
+  display: flex;
+  min-height: 56px;
+  border-radius: 0;
+}
+.connections svg {
+  flex: none;
+}
+.connections {
+  position: relative;
+}
+.connections small[role="status"] {
+  position: absolute;
+  top: 100%;
+  margin-top: 4px;
+  color: var(--good);
+}
+.targets > small {
+  margin-bottom: 12px;
+}
+.targets .dailyField {
+  border-bottom: 1px solid var(--line);
+}
+.disconnect {
+  margin-top: 24px;
+  color: var(--err);
+}
+@media (hover: hover) and (pointer: fine) {
+  .gear:hover,
+  .connections button:hover {
+    background: var(--tint);
+  }
 }
 progress {
   width: 100%;

@@ -98,7 +98,7 @@ async function api(c: Config, path: string, init: RequestInit = {}) {
   });
   if (r.status === 401)
     throw Error(
-      "Credential expired or revoked. Replace your token in Repository.",
+      "Credential expired or revoked. Replace your token in Settings → Repository settings.",
     );
   if (!r.ok)
     throw Object.assign(

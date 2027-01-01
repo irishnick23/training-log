@@ -105,18 +105,24 @@ function FieldInput({
     <div className="dailyField">
       <label className="row">
         <span>
-          {label}
-          <small>
-            {target !== undefined
-              ? (k === "calories" ? "Up to " : "Goal ") +
-                target.toLocaleString() +
-                " "
-              : ""}
-            {units[k]}
-          </small>
+          {setting && k === "calories" ? "Calorie limit" : fields[k]}
+          {setting ? (
+            k === "steps" ? null : (
+              <span className="meta"> · {units[k]}</span>
+            )
+          ) : (
+            <small>
+              {target !== undefined
+                ? (k === "calories" ? "Up to " : "Goal ") +
+                  target.toLocaleString() +
+                  " "
+                : ""}
+              {units[k]}
+            </small>
+          )}
         </span>
         <input
-          aria-label={label}
+          aria-label={setting && k === "calories" ? "Calorie limit" : label}
           type="number"
           inputMode={step === 1 ? "numeric" : "decimal"}
           min={setting || k === "weight" ? step : 0}
@@ -156,6 +162,59 @@ type Props = {
   plans: Plan[];
   entries: Entry[];
 };
+function useJournal(storage: string, today: string) {
+  const [journal, update] = useState<Journal>(() => data(storage));
+  const [failed, fail] = useState(false);
+  const goals = { ...defaults, ...journal.targets };
+  const d = { ...journal.days[today], goals };
+  function save(patch: Day, targets?: Values) {
+    const next = {
+      targets: targets ?? journal.targets,
+      days: { ...journal.days, [today]: { ...d, ...patch } },
+    };
+    try {
+      localStorage.setItem(storage, JSON.stringify(next));
+      fail(false);
+    } catch {
+      fail(true);
+    }
+    update(next);
+  }
+  return { journal, d, save, failed };
+}
+export function DailyTargets({
+  storage,
+  today,
+}: Pick<Props, "storage" | "today">) {
+  const { journal, save, failed } = useJournal(storage, today);
+  return (
+    <section className="targets">
+      <h2>Daily targets</h2>
+      <small>
+        Saved automatically on this device. Leave protein or calories blank to
+        track totals without a goal.
+      </small>
+      {failed && (
+        <p role="alert">
+          Device storage unavailable. Targets could not be saved.
+        </p>
+      )}
+      {keys.slice(1).map((k) => (
+        <FieldInput
+          key={k}
+          k={k}
+          setting
+          value={journal.targets?.[k] ?? defaults[k]}
+          onSave={(n) => {
+            const t = { ...journal.targets, [k]: n };
+            if (n === undefined) delete t[k];
+            save({ goals: { ...defaults, ...t } }, t);
+          }}
+        />
+      ))}
+    </section>
+  );
+}
 export function Daily({
   storage,
   today,
@@ -171,10 +230,7 @@ export function Daily({
   review: () => void;
   busy: boolean;
 }) {
-  const [journal, update] = useState<Journal>(() => data(storage));
-  const [failed, fail] = useState(false);
-  const goals = { ...defaults, ...journal.targets };
-  const d = { ...journal.days[today], goals };
+  const { d, save, failed } = useJournal(storage, today);
   const p = plans.find((x) => x.weekStart <= today && x.weekEnd >= today);
   const w = workout(p, today);
   const session = entries.find(
@@ -182,19 +238,6 @@ export function Daily({
   );
   const { count, total } = score(d, w, entries);
   const sunday = new Date(today + "T12:00:00").getDay() === 0;
-  function save(patch: Day, targets?: Values) {
-    const next = {
-      targets: targets ?? journal.targets,
-      days: { ...journal.days, [today]: { ...d, ...patch } },
-    };
-    try {
-      localStorage.setItem(storage, JSON.stringify(next));
-      fail(false);
-    } catch {
-      fail(true);
-    }
-    update(next);
-  }
   const rounds = d.rounds ?? 0;
   const upcoming = plans
     .filter(
@@ -336,26 +379,6 @@ export function Daily({
           />
         </div>
       ))}
-      <details className="details">
-        <summary>Daily targets</summary>
-        <small>
-          Set personal goals. Blank protein and calorie fields track totals
-          only. Calories are a daily limit.
-        </small>
-        {keys.slice(1).map((k) => (
-          <FieldInput
-            key={k}
-            k={k}
-            setting
-            value={journal.targets?.[k] ?? defaults[k]}
-            onSave={(n) => {
-              const t = { ...journal.targets, [k]: n };
-              if (n === undefined) delete t[k];
-              save({ goals: { ...defaults, ...t } }, t);
-            }}
-          />
-        ))}
-      </details>
       <button className="history" onClick={review}>
         Review this week →
       </button>

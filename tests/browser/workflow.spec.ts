@@ -1,6 +1,17 @@
 import { test, expect, type Page } from "@playwright/test";
 import fixture from "../fixtures/plan.json" with { type: "json" };
 const planPath = "plans/2030-W01.json";
+const settingsButton = (page: Page) =>
+  page.getByRole("button", { name: "Settings", exact: true });
+const doneButton = (page: Page) =>
+  page.getByRole("button", { name: "Done", exact: true });
+async function refreshSettings(page: Page, wait = true) {
+  await settingsButton(page).click();
+  const refresh = page.getByRole("button", { name: "Refresh from GitHub" });
+  await refresh.click();
+  if (wait) await expect(refresh).toBeEnabled();
+  await doneButton(page).click();
+}
 async function connect(page: Page, address = "./") {
   const files = new Map([
     [
@@ -327,12 +338,12 @@ test("a refreshed plan is visible and an invalid revision retains the readable p
     sha: "next",
     content: Buffer.from(JSON.stringify(revised)).toString("base64"),
   });
-  await page.getByRole("button", { name: "Refresh from GitHub" }).click();
+  await refreshSettings(page);
   await expect(
     page.getByRole("heading", { name: "Revised lift" }),
   ).toBeVisible();
   repo.files.set(planPath, { sha: "broken", content: "e30=" });
-  await page.getByRole("button", { name: "Refresh from GitHub" }).click();
+  await refreshSettings(page);
   await expect(page.getByRole("alert")).toContainText(
     "Last saved data retained",
   );
@@ -340,7 +351,7 @@ test("a refreshed plan is visible and an invalid revision retains the readable p
     page.getByRole("heading", { name: "Revised lift" }),
   ).toBeVisible();
   repo.revoke();
-  await page.getByRole("button", { name: "Refresh from GitHub" }).click();
+  await refreshSettings(page);
   await expect(page.getByRole("alert")).toContainText("Replace your token");
 });
 import { readPlan, start } from "../../src/contract";
@@ -363,10 +374,8 @@ test("previous performance follows exercise identity through a substitution", as
     sha: "prior",
     content: Buffer.from(JSON.stringify(prior)).toString("base64"),
   });
-  await page.getByRole("button", { name: "Refresh from GitHub" }).click();
-  await expect(
-    page.getByRole("button", { name: "Refresh from GitHub" }),
-  ).toBeEnabled();
+  await refreshSettings(page);
+
   await page.getByRole("button", { name: "Start workout" }).click();
   await page.getByRole("button", { name: /Fixture press/ }).click();
   await expect(
@@ -412,7 +421,7 @@ test("slow or unavailable GitHub leaves the local log usable", async ({
   const repo = await connect(page);
   await page.getByRole("button", { name: "Previous week" }).click();
   const release = repo.pauseRefresh();
-  await page.getByRole("button", { name: "Refresh from GitHub" }).click();
+  await refreshSettings(page, false);
   await expect(page.getByText("Checking for a plan…")).toBeVisible();
   await page.screenshot({ path: info.outputPath("week-loading.png") });
   await page.getByRole("button", { name: "Progress", exact: true }).click();
@@ -504,9 +513,9 @@ test("daily log, targets, circuit and review survive reload", async ({
   await expect(page.getByText("Fixture lift", { exact: true })).toBeVisible();
   await button("High-protein breakfast").click();
   await page.getByLabel("Weight", { exact: true }).fill("172.5");
-  await page.getByText("Daily targets", { exact: true }).click();
+  await settingsButton(page).click();
   await page.getByLabel("Target · Protein", { exact: true }).fill("135");
-  await page.getByText("Daily targets", { exact: true }).click();
+  await doneButton(page).click();
   await page.getByLabel("Protein", { exact: true }).fill("140");
   for (const width of [320, 390, 440]) {
     await page.setViewportSize({ width, height: 800 });
@@ -565,11 +574,58 @@ test("bottom tabs stay visible and clear the last action", async ({
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const box = (await bar.boundingBox())!;
     expect(box.y + box.height).toBe(680);
-    const last = (await page.locator(".refresh").boundingBox())!;
+    const last = (await page.locator("main > :last-child").boundingBox())!;
     expect(last.y + last.height).toBeLessThanOrEqual(box.y);
     await page.screenshot({ path: info.outputPath(name + ".png") });
   }
   await page.getByRole("button", { name: "Open 2030-W01" }).click();
   await page.getByRole("button", { name: "Start workout" }).click();
   await expect(bar).toHaveCount(0);
+});
+
+test("settings groups targets, repository and refresh", async ({
+  page,
+}, info) => {
+  await connect(page);
+  for (const [width, tab] of [
+    [320, "Today"],
+    [390, "Plan"],
+    [440, "Progress"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.emulateMedia({
+      colorScheme: width === 390 ? "dark" : "light",
+      reducedMotion: "reduce",
+    });
+    const root = page.getByRole("button", { name: tab, exact: true });
+    await root.click();
+    await expect(page.getByText("Daily targets")).toHaveCount(0);
+    await expect(page.getByText("Refresh from GitHub")).toHaveCount(0);
+    await settingsButton(page).click();
+    await expect(
+      page.getByRole("heading", { name: "Daily targets" }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath("settings-" + width + ".png"),
+      fullPage: true,
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    if (width === 320) {
+      const audit = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(audit.violations.map((v) => v.id)).toEqual([]);
+      await page.getByRole("button", { name: /Repository settings/ }).click();
+      await expect(page.getByLabel("Fine-grained token")).toHaveValue("");
+      await page.getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("button", { name: "Refresh from GitHub" }).click();
+      await expect(page.getByText("Refresh complete")).toBeVisible();
+    }
+    await doneButton(page).click();
+    await expect(root).toHaveAttribute("aria-current", "page");
+  }
 });

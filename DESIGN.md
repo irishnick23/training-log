@@ -45,3 +45,13 @@ Emil design engineering review covered narrow light and dark mobile captures wit
 | --- | --- | --- |
 | Navigation scrolled away with content | Fixed bottom tabs with safe-area padding | All three destinations stay within reach |
 | Text-only selected state | Tinted selection with heavier icon and label | Selection remains legible in both appearances |
+
+## Settings
+Checklist Design mobile Settings review covered the top-right gear, grouped GitHub actions and numeric targets across 320, 390 and 440px views. Repository credentials stay behind the repository row. Disconnect has a separate error-colored action. The gear has a 44px target and an accessible name. Inputs retain numeric validation and the repository token remains blank on entry.
+
+Emil design engineering review covered light and dark mobile captures. The same header slot holds Done, with immediate tap feedback and no motion. Hover styles apply only to fine pointers.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Steps repeated below its label | Units inline only when needed | Keep the field list compact |
+| Refresh confirmation pushed targets down | Status in the gap between sections | Keep inputs in place after refreshing |
