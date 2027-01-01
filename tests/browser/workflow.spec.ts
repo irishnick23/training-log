@@ -573,7 +573,9 @@ test("bottom tabs stay visible and clear the last action", async ({
     expect(await page.evaluate(() => scrollY)).toBe(0);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const box = (await bar.boundingBox())!;
-    expect(box.y + box.height).toBe(680);
+    expect(box.y + box.height).toBe(668);
+    expect(box.x).toBeGreaterThanOrEqual(14);
+    expect(box.height).toBe(66);
     const last = (await page.locator("main > :last-child").boundingBox())!;
     expect(last.y + last.height).toBeLessThanOrEqual(box.y);
     await page.screenshot({ path: info.outputPath(name + ".png") });
@@ -628,4 +630,34 @@ test("settings groups targets, repository and refresh", async ({
     await doneButton(page).click();
     await expect(root).toHaveAttribute("aria-current", "page");
   }
+});
+
+test("floating controls adapt to contrast and motion preferences", async ({
+  page,
+}, info) => {
+  await connect(page);
+  const nav = page.getByRole("navigation");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.evaluate(() => window.scrollTo(0, 64));
+    await page.screenshot({
+      path: info.outputPath("glass-" + colorScheme + ".png"),
+    });
+    await expect(nav.getByRole("button", { name: "Plan" })).toHaveCSS(
+      "transition-duration",
+      "0s",
+    );
+  }
+  await page.emulateMedia({ contrast: "more" });
+  await expect(nav).toHaveCSS("background-image", "none");
+  await page.screenshot({ path: info.outputPath("contrast.png") });
+  await page.emulateMedia({ contrast: "no-preference", colorScheme: "light" });
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: /Fixture press/ }).click();
+  await page
+    .getByRole("button", { name: "Log set", exact: true })
+    .first()
+    .click();
+  await page.evaluate(() => window.scrollTo(0, 350));
+  await page.screenshot({ path: info.outputPath("rest-glass.png") });
 });

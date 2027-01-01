@@ -55,3 +55,16 @@ Emil design engineering review covered light and dark mobile captures. The same 
 | --- | --- | --- |
 | Steps repeated below its label | Units inline only when needed | Keep the field list compact |
 | Refresh confirmation pushed targets down | Status in the gap between sections | Keep inputs in place after refreshing |
+
+## Glass controls
+The web implementation follows [Apple’s interface overview](https://developer.apple.com/documentation/technologyoverviews/interface) and [Materials guidance](https://developer.apple.com/design/human-interface-guidelines/materials). A translucent surface separates navigation and sticky actions from the scrolling log. Fields, exercise rows and the checklist retain solid backgrounds. Browsers without backdrop filtering get an opaque surface. Increased contrast, forced colors and reduced transparency request solid controls.
+
+Checklist Design — reviewed tab labels, selected states, target sizes and clearance at 320, 390 and 440 CSS pixels. The floating bar reserves its inset and safe area, and the last action remains reachable. The primary workout action stays solid.
+
+Emil design engineering — reviewed the scrolled timer and finish controls, narrow light and dark appearances, and the high-contrast fallback. Repeated set entry stays still. Navigation presses use brief feedback only when motion is permitted.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Edge-to-edge navigation strip | Inset capsule with a quiet active fill | Separate navigation from scrolling data |
+| Sticky controls with hard dividers | Blurred surface and a fine edge | Keep the action readable while retaining scroll context |
+| Flat bottom clearance | Clearance includes the floating gap and device inset | Keep the last action above the controls |
