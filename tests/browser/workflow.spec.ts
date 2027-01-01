@@ -88,7 +88,7 @@ async function connect(page: Page, address = "./") {
   await page.getByLabel("Fine-grained token").fill("github_pat_fixture");
   await page.getByRole("button", { name: "Connect repository" }).click();
   await page.getByRole("button", { name: "Plan", exact: true }).click();
-  await page.getByRole("button", { name: "Open 2030-W01" }).click();
+  await page.getByRole("button", { name: /Next workout ·/ }).click();
   return {
     files,
     writes,
@@ -146,7 +146,7 @@ test("nonlinear lifting survives reopening and a lost acknowledgment", async ({
 });
 test("running actual times and one-action complex rounds", async ({ page }) => {
   const repo = await connect(page);
-  await page.getByRole("button", { name: /Fixture run/ }).click();
+  await page.locator(".daybutton").filter({ hasText: "Fixture run" }).click();
   await page.getByRole("button", { name: "Start workout" }).click();
   await page.getByText("Interval actuals").click();
   await page.getByLabel("Distance (mi)").fill("0.25");
@@ -163,7 +163,10 @@ test("running actual times and one-action complex rounds", async ({ page }) => {
   expect(run.actualDate).toBe("2029-12-30");
   expect(Date.parse(run.endedAt) - Date.parse(run.startedAt)).toBe(120000);
   expect(run.intervals[0].paceSecPerMile).toBe(480);
-  await page.getByRole("button", { name: /Fixture complex/ }).click();
+  await page
+    .locator(".daybutton")
+    .filter({ hasText: "Fixture complex" })
+    .click();
   await page.getByRole("button", { name: "Start workout" }).click();
   await page.getByLabel("Bell weight (lb)").fill("18");
   await page.getByRole("button", { name: "Log round" }).click();
@@ -299,7 +302,10 @@ test("correcting history preserves a conflicting remote change", async ({
   page,
 }) => {
   const repo = await connect(page);
-  await page.getByRole("button", { name: /Fixture complex/ }).click();
+  await page
+    .locator(".daybutton")
+    .filter({ hasText: "Fixture complex" })
+    .click();
   await page.getByRole("button", { name: "Start workout" }).click();
   await page.getByRole("button", { name: "Log round" }).click();
   await page.getByRole("button", { name: "Finish workout" }).click();
@@ -419,7 +425,7 @@ test("slow or unavailable GitHub leaves the local log usable", async ({
   page,
 }, info) => {
   const repo = await connect(page);
-  await page.getByRole("button", { name: "Previous week" }).click();
+  await page.getByRole("button", { name: "Previous month" }).click();
   const release = repo.pauseRefresh();
   await refreshSettings(page, false);
   await expect(page.getByText("Checking for a plan…")).toBeVisible();
@@ -436,7 +442,7 @@ test("slow or unavailable GitHub leaves the local log usable", async ({
     page.getByRole("heading", { name: "Plan unavailable" }),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath("week-error.png") });
-  await page.getByRole("button", { name: "Open 2030-W01" }).click();
+  await page.getByRole("button", { name: /Next workout ·/ }).click();
   await page.getByRole("button", { name: "Start workout" }).click();
   await page.getByRole("button", { name: /Fixture press/ }).click();
   await page
@@ -453,7 +459,14 @@ test("preview leaves no session and legacy accidental starts return to scheduled
 }, info) => {
   const repo = await connect(page);
   const row = (title: string) =>
-    page.locator(".daybutton").filter({ hasText: title });
+    page
+      .locator(".daybutton")
+      .filter({ hasText: title })
+      .or(
+        page
+          .locator(".choice .daybutton")
+          .and(page.getByRole("button", { name: new RegExp(title) })),
+      );
   await row("Fixture lift").click();
   await expect(page.getByRole("heading", { name: "Exercises" })).toBeVisible();
   await expect(
@@ -461,7 +474,7 @@ test("preview leaves no session and legacy accidental starts return to scheduled
   ).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("preview.png") });
   await page.getByRole("button", { name: "← Plan" }).click();
-  await expect(row("Fixture lift")).toContainText("Scheduled");
+  await expect(row("Fixture lift")).toContainText("Preview");
   const p = readPlan(fixture);
   const old = p.workouts.map((w) => start(p, w));
   old[2].notes = "Keep these notes";
@@ -491,8 +504,8 @@ test("preview leaves no session and legacy accidental starts return to scheduled
   }, old);
   await page.reload();
   await page.getByRole("button", { name: "Plan", exact: true }).click();
-  await page.getByRole("button", { name: "Open 2030-W01" }).click();
-  await expect(row("Fixture lift")).toContainText("Scheduled");
+  await page.getByRole("button", { name: /Next workout ·/ }).click();
+  await expect(row("Fixture lift")).toContainText("Preview");
   await expect(row("Fixture run")).toContainText("Scheduled");
   await expect(row("Fixture complex")).toContainText("In progress");
   await row("Fixture run").click();
@@ -580,7 +593,7 @@ test("bottom tabs stay visible and clear the last action", async ({
     expect(last.y + last.height).toBeLessThanOrEqual(box.y);
     await page.screenshot({ path: info.outputPath(name + ".png") });
   }
-  await page.getByRole("button", { name: "Open 2030-W01" }).click();
+  await page.getByRole("button", { name: /Next workout ·/ }).click();
   await page.getByRole("button", { name: "Start workout" }).click();
   await expect(bar).toHaveCount(0);
 });
@@ -660,4 +673,112 @@ test("floating controls adapt to contrast and motion preferences", async ({
     .click();
   await page.evaluate(() => window.scrollTo(0, 350));
   await page.screenshot({ path: info.outputPath("rest-glass.png") });
+});
+
+test("calendar browses across years without starting sessions", async ({
+  page,
+}, info) => {
+  const repo = await connect(page);
+  await page.getByRole("button", { name: "Next month" }).click();
+  await expect(
+    page.getByRole("heading", { name: "January 2030" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Tuesday, January 1, 2030/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Fixture run" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Fixture run · Preview/ }).click();
+  await page.getByRole("button", { name: "← Plan" }).click();
+  await expect(
+    page.getByRole("button", { name: /Tuesday, January 1, 2030/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /Monday, December 31, 2029/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Fixture lift" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Jump to today" }).click();
+  await expect(page.locator('[aria-current="date"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(repo.writes).toHaveLength(0);
+});
+
+test("calendar groups full weeks and keeps rest and optional activities together", async ({
+  page,
+}, info) => {
+  const repo = await connect(page);
+  const [lift, run] = fixture.workouts;
+  for (let i = 0; i < 5; i++) {
+    const d = (n: number) =>
+      new Date(Date.UTC(2029, 11, 31 + 7 * i + n)).toISOString().slice(0, 10);
+    const isoWeek = "2030-W0" + (i + 1);
+    const workouts = [
+      "Upper body",
+      "Easy run",
+      "Lower body",
+      "Rest",
+      "Short run",
+      "Full body",
+      "Rest",
+    ].map((title, j) => ({
+      ...([1, 4].includes(j)
+        ? run
+        : [3, 6].includes(j)
+          ? { type: "rest" }
+          : lift),
+      title,
+      id: "day-" + j,
+      scheduledDate: d(j),
+    }));
+    const p = readPlan({
+      ...fixture,
+      id: "sample-" + i,
+      isoWeek,
+      weekStart: d(0),
+      weekEnd: d(6),
+      workouts: [
+        ...workouts,
+        {
+          ...run,
+          id: "optional-bike",
+          scheduledDate: d(6),
+          title: "Optional session",
+        },
+      ],
+    });
+    repo.files.set("plans/" + isoWeek + ".json", {
+      sha: "month" + i,
+      content: Buffer.from(JSON.stringify(p)).toString("base64"),
+    });
+  }
+  await refreshSettings(page);
+  await page.getByRole("button", { name: "Next month" }).click();
+  await page.getByRole("button", { name: /Monday, January 14, 2030/ }).click();
+  await expect(page.getByText("0/5 logged")).toBeVisible();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 810 });
+    await page.emulateMedia({ colorScheme: width === 390 ? "light" : "dark" });
+    await page.screenshot({
+      path: info.outputPath("calendar-" + width + ".png"),
+    });
+    expect(
+      await page
+        .locator(".monthGrid button")
+        .evaluateAll((nodes) =>
+          nodes.every(
+            (n) =>
+              n.getBoundingClientRect().width >= 44 &&
+              n.getBoundingClientRect().height >= 44,
+          ),
+        ),
+    ).toBe(true);
+  }
+  await page.getByRole("button", { name: /Sunday, January 20, 2030/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Rest", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".optional")).toContainText("Optional session");
+  await expect(page.getByText("0/5 logged")).toBeVisible();
+  expect(repo.writes).toHaveLength(0);
 });

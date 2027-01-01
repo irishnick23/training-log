@@ -1,3 +1,4 @@
+import { Calendar } from "./Calendar";
 import { Daily, DailyTargets, Review } from "./Daily";
 import { PullRefresh } from "./PullRefresh";
 import { resolveLoads } from "./progression";
@@ -32,15 +33,6 @@ import "./style.css";
 
 function when(day: string, options: Intl.DateTimeFormatOptions) {
   return new Date(day + "T12:00:00").toLocaleDateString(undefined, options);
-}
-function stepWeek(id: string, delta: number) {
-  const jan = new Date(Number(id.slice(0, 4)), 0, 4, 12);
-  jan.setDate(
-    jan.getDate() -
-      ((jan.getDay() + 6) % 7) +
-      (Number(id.slice(-2)) - 1 + delta) * 7,
-  );
-  return isoWeek(localDate(jan));
 }
 function localInput(value: string) {
   const d = new Date(value);
@@ -185,7 +177,7 @@ function App() {
     [view, V] = useState<"Today" | "Plan" | "Progress">("Today"),
     [plans, P] = useState<Plan[]>([]),
     [entries, E] = useState<Entry[]>([]),
-    [week, W] = useState(isoWeek(localDate(new Date()))),
+    [selected, select] = useState(today),
     [preview, setPreview] = useState<Workout | null>(null),
     [active, A] = useState<Entry | null>(null),
     [message, M] = useState(""),
@@ -321,6 +313,7 @@ function App() {
     plans,
     entries,
   };
+  const week = isoWeek(selected);
   const p = plans.find(
       (p) =>
         p.isoWeek ===
@@ -375,19 +368,6 @@ function App() {
     }
   }
   const busyStart = useRef(false);
-  const work =
-      p?.workouts.filter(
-        (w) =>
-          w.type !== "recovery" &&
-          w.type !== "rest" &&
-          w.id !== "optional-bike",
-      ) ?? [],
-    finished = work.filter(
-      (w) => matches(w) && matches(w).s.status !== "active",
-    ).length,
-    next =
-      work.find((w) => matches(w)?.s.status === "active") ??
-      work.find((w) => !matches(w));
   const suggested =
     preview && p
       ? resolveLoads(
@@ -679,7 +659,7 @@ function App() {
                 key={v}
                 aria-current={view === v ? "page" : undefined}
                 onClick={() => {
-                  if (v === "Today") W(isoWeek(today));
+                  if (v === "Today") select(today);
                   V(v);
                   window.scrollTo(0, 0);
                 }}
@@ -750,15 +730,16 @@ function App() {
                       x.workouts.some((y) => y.type === "strength"),
                   )
                   .sort((a, b) => a.weekStart.localeCompare(b.weekStart))[0];
-                W(
+                select(
                   p?.workouts.some((w) => w.type === "strength")
-                    ? isoWeek(today)
-                    : (future?.isoWeek ?? isoWeek(today)),
+                    ? today
+                    : (future?.weekStart ?? today),
                 );
+                window.scrollTo(0, 0);
                 V("Plan");
               }}
               open={(w) => {
-                W(isoWeek(today));
+                select(today);
                 const e = matches(w);
                 if (e) show(e);
                 else {
@@ -768,105 +749,23 @@ function App() {
               }}
             />
           ) : view === "Plan" ? (
-            <>
-              <div className="row">
-                <h1>Week {Number(week.slice(-2))}</h1>
-                <div className="arrows">
-                  {[-1, 1].map((d) => (
-                    <button
-                      aria-label={d < 0 ? "Previous week" : "Next week"}
-                      key={d}
-                      onClick={() => W(stepWeek(week, d))}
-                    >
-                      {d < 0 ? "←" : "→"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {p ? (
-                <>
-                  <div className="row meta">
-                    <span>
-                      {when(p.weekStart, { month: "short", day: "numeric" })} –{" "}
-                      {when(p.weekEnd, {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
-                    </span>
-                    <span className="num">
-                      {finished} / {work.length} logged
-                    </span>
-                  </div>
-                  <progress
-                    max={work.length || 1}
-                    value={finished}
-                    aria-label="Weekly workouts logged"
-                  />
-                  {next && (
-                    <section className="next">
-                      <small>Up next</small>
-                      <h2>{next.title}</h2>
-                      <button className="primary" onClick={() => open(next)}>
-                        {matches(next) ? "Resume workout" : "Start workout"} →
-                      </button>
-                    </section>
-                  )}
-                  <h2>Schedule</h2>
-                  {p.workouts.map((w) => (
-                    <div className="day" key={w.id}>
-                      <span className="date">
-                        {when(w.scheduledDate, { weekday: "short" })}
-                        <b>{Number(w.scheduledDate.slice(-2))}</b>
-                      </span>
-                      <div>
-                        {w.type === "rest" || w.type === "recovery" ? (
-                          <>
-                            <strong>{w.title}</strong>
-                            <small>{w.note}</small>
-                          </>
-                        ) : (
-                          <button
-                            className="daybutton"
-                            onClick={() => {
-                              const e = matches(w);
-                              if (e) show(e);
-                              else {
-                                setPreview(w);
-                                window.scrollTo(0, 0);
-                              }
-                            }}
-                          >
-                            {w.title}
-                            <StatusBadge
-                              status={matches(w)?.s.status ?? "scheduled"}
-                            />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </>
-              ) : (
-                <section>
-                  <h2>
-                    {busy
-                      ? "Checking for a plan…"
-                      : message
-                        ? "Plan unavailable"
-                        : "No plan for this week"}
-                  </h2>
-                  {plans
-                    .filter((x) => x.isoWeek !== week)
-                    .sort((a, b) => a.isoWeek.localeCompare(b.isoWeek))
-                    .map((x) => (
-                      <button key={x.isoWeek} onClick={() => W(x.isoWeek)}>
-                        Open {x.isoWeek}
-                      </button>
-                    ))}
-                </section>
-              )}
-            </>
+            <Calendar
+              {...journal}
+              selected={selected}
+              select={select}
+              plan={p}
+              busy={busy}
+              error={!!message}
+              start={open}
+              inspect={(w) => {
+                const e = matches(w);
+                if (e) show(e);
+                else {
+                  setPreview(w);
+                  window.scrollTo(0, 0);
+                }
+              }}
+            />
           ) : (
             <>
               <Review {...journal} />

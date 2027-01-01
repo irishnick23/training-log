@@ -681,3 +681,245 @@ progress::-moz-progress-bar {
 .row button[aria-pressed] {
   white-space: nowrap;
 }
+
+/* Plan uses the same Monday boundaries as the training repository. */
+.monthHead h1 {
+  font-size: clamp(23px, 6.8vw, 32px);
+  margin: 12px 0 16px;
+}
+.monthHead h1 span {
+  font-weight: 420;
+  color: var(--muted);
+}
+.monthHead .arrows {
+  gap: 0;
+  margin-right: -8px;
+}
+.monthHead button {
+  padding: 0;
+  font-size: 28px;
+  line-height: 1;
+}
+.monthGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 2px;
+  text-align: center;
+}
+.monthGrid > span {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+  padding: 4px 0 6px;
+}
+.monthGrid button {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  padding: 0;
+  border: none;
+  min-width: 0;
+  min-height: 46px;
+  border-radius: 14px;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.monthGrid button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(44px, 100%);
+  height: 44px;
+  inset: 0;
+  margin: auto;
+  border-radius: 16px;
+}
+.monthGrid button[data-outside="true"] {
+  color: var(--muted);
+  font-weight: 380;
+}
+.monthGrid [aria-current="date"]::before {
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+.monthGrid button[aria-pressed="true"] {
+  color: var(--bg);
+  font-weight: 700;
+}
+.monthGrid button[aria-pressed="true"]::before {
+  background: var(--fg);
+  box-shadow: none;
+}
+.marks {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 11px;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 750;
+  color: var(--good);
+}
+i[data-kind] {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: var(--muted);
+  border-radius: 50%;
+}
+i[data-kind="Lift"] {
+  border-radius: 2px;
+  background: #3063ad;
+  width: 7px;
+}
+i[data-kind="Run"] {
+  background: #ac4b15;
+}
+@media (prefers-color-scheme: dark) {
+  i[data-kind="Lift"] {
+    background: #99bffa;
+  }
+  i[data-kind="Run"] {
+    background: #ffad78;
+  }
+}
+.monthGrid [aria-pressed="true"] .marks {
+  color: inherit;
+}
+.monthGrid [aria-pressed="true"] i {
+  background: currentColor;
+}
+.keyRow {
+  margin: 4px 0 8px;
+  border-top: 1px solid var(--line);
+}
+.legend,
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend {
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.legend b {
+  color: var(--good);
+}
+.keyRow button {
+  color: var(--active);
+  padding-inline: 8px;
+  margin-right: -8px;
+}
+.selection {
+  background: var(--tint);
+  padding: 16px;
+  border-radius: 16px;
+}
+.selection h2 {
+  margin: 10px 0 5px;
+}
+.selection .row {
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.selection .num {
+  font-size: 12px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.choice .daybutton {
+  min-height: 48px;
+  width: auto;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  text-align: center;
+}
+.choice .primary {
+  flex: 1;
+}
+.choice .status-badge {
+  margin: 0;
+}
+.optional {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.selection .jump {
+  margin-top: 12px;
+  width: 100%;
+}
+.remaining h2 {
+  margin-top: 26px;
+  font-size: 19px;
+}
+.remaining .day {
+  min-height: 62px;
+  grid-template-columns: 36px 1fr;
+}
+.remaining button,
+.optional button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.remaining .status-badge,
+.optional .status-badge {
+  margin: 0;
+  flex-shrink: 0;
+}
+@media (max-width: 344px) {
+  .monthGrid {
+    margin-inline: -12px;
+  }
+  .legend {
+    gap: 8px;
+  }
+  .selection {
+    padding: 13px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .monthGrid button[aria-pressed="false"]:hover::before {
+    background: var(--tint);
+  }
+  .remaining button:hover {
+    background: var(--tint);
+  }
+}
+
+@media (min-width: 345px) and (max-width: 353px) {
+  .monthGrid {
+    margin-inline: -6px;
+  }
+}
+@media (max-width: 375px) {
+  .legend {
+    gap: 8px;
+    font-size: 12px;
+  }
+  .keyRow button {
+    font-size: 14px;
+  }
+}
+@media (max-height: 755px) {
+  .monthGrid {
+    row-gap: 0;
+  }
+  .monthGrid button {
+    min-height: 44px;
+  }
+  .monthHead h1 {
+    margin: 6px 0 10px;
+  }
+}

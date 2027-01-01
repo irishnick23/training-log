@@ -68,3 +68,14 @@ Emil design engineering — reviewed the scrolled timer and finish controls, nar
 | Edge-to-edge navigation strip | Inset capsule with a quiet active fill | Separate navigation from scrolling data |
 | Sticky controls with hard dividers | Blurred surface and a fine edge | Keep the action readable while retaining scroll context |
 | Flat bottom clearance | Clearance includes the floating gap and device inset | Keep the last action above the controls |
+
+## Plan calendar
+Checklist Design date picker review covered Monday-first month grids, month controls, the Today shortcut, date labels, and tap targets in 320, 390 and 440px mobile captures. Monday matches the private plan week. Dates outside the month remain selectable and have lighter text. Choosing a day only changes the displayed schedule. Preview and Start remain distinct.
+
+Emil design engineering review covered full training weeks in light and dark appearances. Date changes are immediate, with a stable seven-column layout, a solid selection and hover feedback limited to fine pointers. Glass stays on navigation controls.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Week number and list of ISO week links | Calendar month and nearest workout shortcut | Browse by familiar dates |
+| Key only covered the current month | Key includes adjacent visible dates | Explain all visible workout markers |
+| Duplicate action for started workouts | Passive status and one resume or view action | Keep the next tap clear |
