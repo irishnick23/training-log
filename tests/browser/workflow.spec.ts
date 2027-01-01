@@ -943,12 +943,13 @@ test("daily sync migrates, retries a lost acknowledgment, merges offline edits a
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await expect(page.getByText("2 of 3 bottles")).toBeVisible();
-  await expect(page.getByLabel("Steps", { exact: true })).toHaveValue("8000");
+  await expect(page.getByLabel("Steps", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Add one bottle" }).click();
   await expect.poll(() => read().journal.days["2030-01-01"].water).toBe(3);
   await expect(page.getByText("Synced to GitHub")).toBeVisible();
   await page.locator(".waterLog").scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("synced.png") });
+  expect(read().journal.days["2030-01-01"].steps).toBe(8000);
   repo.files.set(path, { sha: "malformed", content: "e30=" });
   await refreshSettings(page);
   await expect(page.getByRole("alert")).toContainText(
@@ -956,4 +957,40 @@ test("daily sync migrates, retries a lost acknowledgment, merges offline edits a
   );
   await expect(page.getByText("3 of 3 bottles")).toBeVisible();
   expect(repo.writes).toEqual([path, path, path]);
+});
+
+test("manual checklist excludes Health metrics and counts calories at the target", async ({
+  page,
+}, info) => {
+  await connect(page);
+  await page.clock.setFixedTime(new Date("2029-12-31T12:00:00"));
+  await page.reload();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await settingsButton(page).click();
+  await expect(page.getByLabel(/Target · (Steps|Sleep)/)).toHaveCount(0);
+  await page.getByLabel("Target · Calories").fill("1700");
+  await doneButton(page).click();
+  const progress = page.getByRole("progressbar", { name: "Daily checklist" });
+  await expect(progress).toHaveAttribute("max", "6");
+  await expect(page.getByLabel(/^(Sleep|Steps)$/)).toHaveCount(0);
+  const calories = page.getByLabel("Calories", { exact: true });
+  const check = page.locator(".metric.met").filter({ has: calories });
+  await calories.fill("690");
+  await expect(check).toHaveCount(0);
+  await expect(page.getByText(/1,010 kcal left/)).toBeVisible();
+  await calories.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.screenshot({ path: info.outputPath("partial.png") });
+  await calories.fill("1699");
+  await expect(check).toHaveCount(0);
+  await calories.fill("1700");
+  await expect(check).toHaveCount(1);
+  await expect(progress).toHaveAttribute("value", "1");
+  await calories.fill("1800");
+  await expect(check).toHaveCount(1);
+  await expect(page.getByText(/100 kcal over/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath("over.png") });
+  await calories.fill("690");
+  await expect(progress).toHaveAttribute("value", "0");
+  await page.getByRole("button", { name: "Busy day" }).click();
+  await expect(progress).toHaveAttribute("max", "3");
 });

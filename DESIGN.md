@@ -130,3 +130,13 @@ Emil design engineering review covered the error notice and the saved state. The
 | --- | --- | --- |
 | Local-only caption | Waiting, synced or failed status | Show when another device can read the log |
 | Retry button touched the error copy | 8px gap above the button | Separate the message from the action on small screens |
+
+## Manual checklist and calorie target
+
+Checklist Design review of the 320px WebKit captures confirmed that the focused calorie input, goal, remaining amount and sync status fit without clipping. Existing blur validation and retry controls are unchanged. Steps and sleep no longer require manual entries.
+
+Emil design engineering review compared partial and above-target totals. The checkmark and remaining amount change in place without shifting the controls or adding motion.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Any positive entry below the limit earned a checkmark | The checkmark appears at the target and the label shows any excess | Distinguish a partial entry from a reached goal |

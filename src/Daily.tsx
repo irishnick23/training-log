@@ -7,17 +7,13 @@ const fields = {
   weight: "Weight",
   protein: "Protein",
   calories: "Calories",
-  steps: "Steps",
   water: "Water",
-  sleep: "Sleep",
 };
 const units = {
   weight: "lb",
   protein: "g",
   calories: "kcal",
-  steps: "steps",
   water: "bottles",
-  sleep: "h",
 };
 type Field = keyof typeof fields;
 const keys = Object.keys(fields) as Field[];
@@ -26,17 +22,18 @@ function dateAt(day: string, delta: number) {
   d.setDate(d.getDate() + delta);
   return localDate(d);
 }
-function goal(d: Day, k: Field) {
-  return k === "steps" && d.busy
-    ? Math.min(8000, d.goals?.steps ?? 8000)
-    : d.goals?.[k];
-}
 function passed(d: Day, k: Field) {
   const n = d[k],
-    g = goal(d, k);
+    target = d.goals?.[k];
+  return n !== undefined && (target === undefined || n >= target);
+}
+function calorieProgress(value: number, target: number) {
+  const difference = target - value;
+  if (!difference) return "Goal reached";
   return (
-    n !== undefined &&
-    (g === undefined || (k === "calories" ? n > 0 && n <= g : n >= g))
+    Math.abs(difference).toLocaleString() +
+    " kcal " +
+    (difference > 0 ? "left" : "over")
   );
 }
 function tasks(d: Day) {
@@ -171,44 +168,42 @@ function FieldInput({
   const [draft, change] = useState(display);
   useEffect(() => change(display), [display]);
   const label = (setting ? "Target · " : "") + fields[k];
-  const step = ["weight", "water", "sleep"].includes(k) ? 0.1 : 1;
+  const step = ["weight", "water"].includes(k) ? 0.1 : 1;
   return (
     <div className="dailyField">
       <label className="row">
         <span>
-          {setting && k === "calories" ? "Calorie limit" : fields[k]}
+          {fields[k]}
           {k === "water" ? (
             <>
               <span className="meta"> · bottles</span>
               <small>26 fl oz each</small>
             </>
           ) : setting ? (
-            k === "steps" ? null : (
-              <span className="meta"> · {units[k]}</span>
-            )
+            <span className="meta"> · {units[k]}</span>
           ) : (
             <small>
               {target !== undefined
-                ? (k === "calories" ? "Up to " : "Goal ") +
-                  target.toLocaleString() +
-                  " "
+                ? "Goal " + target.toLocaleString() + " "
                 : ""}
               {units[k]}
+              {k === "calories" &&
+                target !== undefined &&
+                value !== undefined && (
+                  <span aria-live="polite">
+                    <br />
+                    {calorieProgress(value, target)}
+                  </span>
+                )}
             </small>
           )}
         </span>
         <input
-          aria-label={
-            k === "water"
-              ? label + " (bottles)"
-              : setting && k === "calories"
-                ? "Calorie limit"
-                : label
-          }
+          aria-label={k === "water" ? label + " (bottles)" : label}
           type="number"
           inputMode={step === 1 ? "numeric" : "decimal"}
           min={setting || k === "weight" ? step : 0}
-          max={k === "sleep" ? 24 : 999999}
+          max={999999}
           step={step}
           placeholder="—"
           value={draft}
@@ -244,12 +239,16 @@ type Props = {
   plans: Plan[];
   entries: Entry[];
 };
+function goalsFor(targets?: Values) {
+  const { protein, calories, water = defaults.water } = targets ?? {};
+  return { protein, calories, water, weight: undefined };
+}
 function useJournal(storage: string, today: string) {
   const journal = data(storage, today);
   const [failed, fail] = useState(false);
   const d = {
     ...journal.days[today],
-    goals: { ...defaults, ...journal.targets },
+    goals: goalsFor(journal.targets),
   };
   function save(patch: Day, targets?: Values) {
     try {
@@ -258,7 +257,7 @@ function useJournal(storage: string, today: string) {
       next.days[today] = {
         ...next.days[today],
         ...patch,
-        goals: { ...defaults, ...next.targets },
+        goals: { ...next.days[today]?.goals, ...goalsFor(next.targets) },
       };
       localStorage.setItem(storage, JSON.stringify(next));
       fail(false);
@@ -297,7 +296,7 @@ export function DailyTargets({
           onSave={(n) => {
             const t = { ...journal.targets, [k]: n };
             if (n === undefined) delete t[k];
-            save({ goals: { ...defaults, ...t } }, t);
+            save({}, t);
           }}
         />
       ))}
@@ -477,14 +476,14 @@ export function Daily({
           {k === "water" ? (
             <BottleStepper
               value={d.water}
-              target={goal(d, k)!}
+              target={d.goals[k]!}
               onSave={(n) => save({ water: n })}
             />
           ) : (
             <FieldInput
               k={k}
               value={d[k]}
-              target={goal(d, k)}
+              target={d.goals[k]}
               onSave={(n) => save({ [k]: n })}
             />
           )}
