@@ -542,3 +542,34 @@ test("daily log, targets, circuit and review survive reload", async ({
     fullPage: true,
   });
 });
+
+test("bottom tabs stay visible and clear the last action", async ({
+  page,
+}, info) => {
+  await connect(page);
+  const bar = page.getByRole("navigation", { name: "Main" });
+  for (const [width, name] of [
+    [320, "Today"],
+    [390, "Progress"],
+    [440, "Plan"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 680 });
+    await page.emulateMedia({
+      colorScheme: width === 390 ? "dark" : "light",
+      reducedMotion: "reduce",
+    });
+    const tab = bar.getByRole("button", { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-current", "page");
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const box = (await bar.boundingBox())!;
+    expect(box.y + box.height).toBe(680);
+    const last = (await page.locator(".refresh").boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual(box.y);
+    await page.screenshot({ path: info.outputPath(name + ".png") });
+  }
+  await page.getByRole("button", { name: "Open 2030-W01" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await expect(bar).toHaveCount(0);
+});

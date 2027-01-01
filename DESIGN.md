@@ -35,3 +35,13 @@ Emil design engineering — checked the rendered checklist, circuit and review. 
 | Date competed with the mode switch | Busy day label stays on one line | Preserve a predictable tap target |
 
 Browser checks cover Chromium and WebKit emulation. Physical iPhone keyboard and Home Screen behavior remain unverified.
+
+## Bottom navigation
+Checklist Design mobile tab bar review covered rendered Today, Plan and Progress screens at 320, 390 and 440px. Each tab pairs a label and icon with a 54px tall target. The selected tab gains a tint, heavier icon and label, and aria-current. No unread counts apply. The web app uses visual press feedback. The last action clears the fixed bar and the update prompt sits above it. Workout detail screens retain their dedicated controls.
+
+Emil design engineering review covered narrow light and dark mobile captures with reduced motion. Switching views returns to the top immediately. Hover styling is limited to fine pointers.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Navigation scrolled away with content | Fixed bottom tabs with safe-area padding | All three destinations stay within reach |
+| Text-only selected state | Tinted selection with heavier icon and label | Selection remains legible in both appearances |

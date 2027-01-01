@@ -584,7 +584,7 @@ function App() {
         </>
       ) : (
         <>
-          <nav>
+          <nav aria-label="Main">
             {(["Today", "Plan", "Progress"] as const).map((v) => (
               <button
                 key={v}
@@ -592,8 +592,34 @@ function App() {
                 onClick={() => {
                   if (v === "Today") W(isoWeek(today));
                   V(v);
+                  window.scrollTo(0, 0);
                 }}
               >
+                <svg
+                  aria-hidden="true"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={view === v ? 2.3 : 1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  {v === "Today" ? (
+                    <>
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="m8 12 2.7 2.7 5.5-5.5" />
+                    </>
+                  ) : v === "Plan" ? (
+                    <>
+                      <rect x="3.5" y="5" width="17" height="16" rx="3" />
+                      <path d="M8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2" />
+                    </>
+                  ) : (
+                    <path d="M4 20h16M6 16v-4m6 4V8m6 8V4" />
+                  )}
+                </svg>
                 {v}
               </button>
             ))}
