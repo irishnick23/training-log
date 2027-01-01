@@ -140,3 +140,15 @@ Emil design engineering review compared partial and above-target totals. The che
 | Before | After | Why |
 | --- | --- | --- |
 | Any positive entry below the limit earned a checkmark | The checkmark appears at the target and the label shows any excess | Distinguish a partial entry from a reached goal |
+
+## Weekly progress and calorie range
+
+Checklist Design mobile dashboard and analytics review covered the 320px and 390px charts, a sparse week and the empty history screen. Five weekly views share the existing week controls, pull to refresh and tab bar. Daily labels and values are visible without a tap. Missing days leave a gap in the line. Bar scales include saved targets so a single partial entry cannot appear full. The repeat review confirmed the labels fit at 320px. The calorie input keeps its blur validation and shows the amount remaining to the lower bound.
+
+Emil design engineering review covered light and dark appearance, reduced motion and editing across the calorie boundaries. The ring, check and cross share one footprint. Charts update directly without entrance animations. No new gestures or floating surfaces were added.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Weekly averages alone | Daily values with an average and a target summary | Spot which days changed the average |
+| Repeated week range below each plot | Labels on each day, target beneath the chart | Keep daily values readable while scrolling |
+| Excess indicated by color alone in the initial chart | Striped over-target bars and an × in Today | Make excess distinguishable without color |

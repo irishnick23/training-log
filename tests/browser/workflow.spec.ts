@@ -959,7 +959,7 @@ test("daily sync migrates, retries a lost acknowledgment, merges offline edits a
   expect(repo.writes).toEqual([path, path, path]);
 });
 
-test("manual checklist excludes Health metrics and counts calories at the target", async ({
+test("manual checklist excludes Health metrics and checks calories only in range", async ({
   page,
 }, info) => {
   await connect(page);
@@ -977,20 +977,97 @@ test("manual checklist excludes Health metrics and counts calories at the target
   const check = page.locator(".metric.met").filter({ has: calories });
   await calories.fill("690");
   await expect(check).toHaveCount(0);
-  await expect(page.getByText(/1,010 kcal left/)).toBeVisible();
+  await expect(page.getByText(/710 kcal to range/)).toBeVisible();
+  await expect(page.locator(".calRing")).toHaveCount(1);
   await calories.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await page.screenshot({ path: info.outputPath("partial.png") });
-  await calories.fill("1699");
+  await calories.fill("1399");
   await expect(check).toHaveCount(0);
+  await calories.fill("1400");
+  await expect(check).toHaveCount(1);
+  await expect(page.getByText(/In range/)).toBeVisible();
   await calories.fill("1700");
   await expect(check).toHaveCount(1);
   await expect(progress).toHaveAttribute("value", "1");
+  await calories.fill("1701");
+  await expect(check).toHaveCount(0);
+  await expect(page.locator(".metric.excess")).toHaveCount(1);
+  await expect(progress).toHaveAttribute("value", "0");
   await calories.fill("1800");
-  await expect(check).toHaveCount(1);
   await expect(page.getByText(/100 kcal over/)).toBeVisible();
   await page.screenshot({ path: info.outputPath("over.png") });
   await calories.fill("690");
   await expect(progress).toHaveAttribute("value", "0");
   await page.getByRole("button", { name: "Busy day" }).click();
   await expect(progress).toHaveAttribute("max", "3");
+});
+
+test("weekly charts use saved targets and omit missing days", async ({
+  page,
+}, info) => {
+  await connect(page);
+  await page.clock.setFixedTime(new Date("2030-01-06T12:00:00"));
+  await page.evaluate(() => {
+    const targets = { protein: 140, water: 3, calories: 1700 };
+    const days = Object.fromEntries(
+      [
+        "2029-12-31",
+        "2030-01-01",
+        "2030-01-02",
+        "2030-01-04",
+        "2030-01-05",
+        "2030-01-06",
+      ].map((date, i) => [
+        date,
+        {
+          goals: targets,
+          calories: [1460, 1701, 1400, 1700, 1399, 690][i],
+          weight: [173.6, 172, 172.4, 171, 171.8, 171.6][i],
+          protein: [140, 160, 112, 152, 137, 65][i],
+          water: [3, 3, 2, 4, 3, 1][i],
+        },
+      ]),
+    );
+    localStorage.setItem(
+      "daily/irishnick23/training-data",
+      JSON.stringify({
+        waterUnit: "bottles",
+        targets,
+        days: { ...days, "2029-12-25": { weight: 173 } },
+      }),
+    );
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Retry checklist sync" }).click();
+  await expect(page.getByText("Synced to GitHub")).toBeVisible();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
+  await expect(page.getByText("3/6 in range")).toBeVisible();
+  await expect(page.getByText("172.1 lb", { exact: true })).toBeVisible();
+  await expect(page.locator(".plot line")).toHaveCount(4);
+  await expect(page.locator(".column.excess")).toHaveCount(1);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({
+      colorScheme: width === 390 ? "dark" : "light",
+      reducedMotion: "reduce",
+    });
+    await page.screenshot({
+      path: info.outputPath("week" + width + ".png"),
+      fullPage: true,
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  const audit = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
+  await page.getByRole("button", { name: "Earlier review" }).click();
+  await expect(page.getByText("173 lb", { exact: true })).toBeVisible();
+  await expect(page.getByText("No entries")).toHaveCount(3);
+  await page.getByRole("button", { name: "Later review" }).click();
+  await expect(page.getByText("3/6 in range")).toBeVisible();
 });

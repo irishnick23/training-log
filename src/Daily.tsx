@@ -22,19 +22,34 @@ function dateAt(day: string, delta: number) {
   d.setDate(d.getDate() + delta);
   return localDate(d);
 }
+function calorieFloor(target: number) {
+  return Math.max(0, target - 300);
+}
 function passed(d: Day, k: Field) {
   const n = d[k],
     target = d.goals?.[k];
-  return n !== undefined && (target === undefined || n >= target);
+  if (n === undefined) return false;
+  if (target === undefined) return true;
+  return k === "calories"
+    ? n >= calorieFloor(target) && n <= target
+    : n >= target;
 }
 function calorieProgress(value: number, target: number) {
-  const difference = target - value;
-  if (!difference) return "Goal reached";
-  return (
-    Math.abs(difference).toLocaleString() +
-    " kcal " +
-    (difference > 0 ? "left" : "over")
-  );
+  if (value > target) return (value - target).toLocaleString() + " kcal over";
+  const remaining = calorieFloor(target) - value;
+  return remaining > 0
+    ? remaining.toLocaleString() + " kcal to range"
+    : "In range";
+}
+function metricState(d: Day, k: Field) {
+  if (passed(d, k)) return "met";
+  if (
+    k !== "calories" ||
+    d.calories === undefined ||
+    d.goals?.calories === undefined
+  )
+    return "";
+  return d.calories > d.goals.calories ? "excess" : "filling";
 }
 function tasks(d: Day) {
   return keys.filter((k) => !d.busy || !["weight", "calories"].includes(k));
@@ -184,7 +199,11 @@ function FieldInput({
           ) : (
             <small>
               {target !== undefined
-                ? "Goal " + target.toLocaleString() + " "
+                ? (k === "calories"
+                    ? calorieFloor(target).toLocaleString() + "–"
+                    : "Goal ") +
+                  target.toLocaleString() +
+                  " "
                 : ""}
               {units[k]}
               {k === "calories" &&
@@ -472,7 +491,24 @@ export function Daily({
         </button>
       )}
       {tasks(d).map((k) => (
-        <div key={k} className={"metric " + (passed(d, k) ? "met" : "")}>
+        <div key={k} className={"metric " + metricState(d, k)}>
+          {metricState(d, k) === "filling" && (
+            <svg className="calRing" viewBox="0 0 22 22" aria-hidden="true">
+              <circle cx="11" cy="11" r="9.5" stroke="var(--line)" />
+              <circle
+                cx="11"
+                cy="11"
+                r="9.5"
+                stroke="var(--active)"
+                strokeLinecap="round"
+                pathLength="100"
+                strokeDasharray={
+                  (100 * d.calories!) / calorieFloor(d.goals.calories!) + " 100"
+                }
+                transform="rotate(-90 11 11)"
+              />
+            </svg>
+          )}
           {k === "water" ? (
             <BottleStepper
               value={d.water}
@@ -501,12 +537,15 @@ export function Review({ storage, today, plans, entries }: Props) {
     today,
     offset * 7 - ((new Date(today + "T12:00:00").getDay() + 6) % 7),
   );
-  const days = data(storage, today).days;
+  const journal = data(storage, today);
+  const days = { ...journal.days };
+  if (days[today])
+    days[today] = { ...days[today], goals: goalsFor(journal.targets) };
   const dates = Array.from({ length: 7 }, (_, i) => dateAt(start, i));
   const plan = plans.find((p) => p.weekStart === start);
-  const sessions = dates
-    .map((d) => workout(plan, d))
-    .filter((w): w is Workout => !!w);
+  const sessions = entries.filter(
+    ({ s }) => s.status !== "active" && dates.includes(s.actualDate),
+  );
   const average = (k: Field, shift = 0) => {
     const values = dates
       .map((day) => days[dateAt(day, shift)]?.[k])
@@ -532,12 +571,9 @@ export function Review({ storage, today, plans, entries }: Props) {
         return result.count < result.total;
       })());
   const reviewed = elapsed.length - Number(pendingToday);
-  const done = sessions.filter((w) => completed(entries, w)).length;
-  const rows = entries
-    .filter((e) => e.s.status !== "active" && dates.includes(e.s.actualDate))
-    .flatMap((e) =>
-      e.s.sets.filter((r) => r.kind === "working" && r.status === "done"),
-    );
+  const rows = sessions.flatMap(({ s }) =>
+    s.sets.filter((r) => r.kind === "working" && r.status === "done"),
+  );
   const previous = entries
     .filter(
       ({ s }) =>
@@ -566,6 +602,17 @@ export function Review({ storage, today, plans, entries }: Props) {
       })
       .map((r) => r.exerciseId),
   );
+  const delta =
+    wt !== undefined && last !== undefined
+      ? Number((wt - last).toFixed(1))
+      : undefined;
+  const dateLabel = (date: string, year = false) =>
+    new Date(date + "T12:00:00").toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: year ? "numeric" : undefined,
+    });
+  const partial = sessions.filter(({ s }) => s.status === "partial").length;
   return (
     <>
       <div className="row">
@@ -584,75 +631,80 @@ export function Review({ storage, today, plans, entries }: Props) {
         </div>
       </div>
       <small>
-        {start} – {dates[6]}
+        {dateLabel(start)} – {dateLabel(dates[6], true)}
       </small>
-      <section className="next">
-        <small>Weekly review</small>
-        <h2>
-          {reviewed === 0
-            ? "Week in progress"
-            : hits +
-              " of " +
-              reviewed +
-              (reviewed === 1 ? " day" : " days") +
-              " on track"}
-        </h2>
+      <section className="weekActivity" aria-label="Weekly workouts">
         <div className="row">
-          <span>Workouts completed</span>
-          <span className="num">
-            {done} / {sessions.length}
-          </span>
+          <h2>Workouts</h2>
+          <strong>
+            {sessions.length - partial} complete
+            {partial ? " · " + partial + " partial" : ""}
+          </strong>
         </div>
-        <div className="row">
-          <span>Working sets</span>
-          <span className="num">{rows.length}</span>
+        <div className="seven">
+          {dates.map((date, i) => {
+            const logged = sessions.filter(({ s }) => s.actualDate === date);
+            const done = logged.some(({ s }) => s.status === "complete");
+            const planned = workout(plan, date);
+            const state = done
+              ? "complete"
+              : logged.length
+                ? "partial"
+                : planned
+                  ? "planned"
+                  : "rest";
+            return (
+              <div
+                key={date}
+                aria-current={date === today ? "date" : undefined}
+              >
+                <small>{weekdays[i]}</small>
+                <span
+                  className={"workMark " + state}
+                  role="img"
+                  aria-label={
+                    dateLabel(date) +
+                    ": " +
+                    (logged.length
+                      ? logged
+                          .map(({ s }) => s.prescription.title + " " + s.status)
+                          .join(", ")
+                      : planned
+                        ? "Scheduled " + planned.title
+                        : "No workout logged")
+                  }
+                >
+                  {done ? "✓" : logged.length ? "◐" : planned ? "○" : "–"}
+                </span>
+              </div>
+            );
+          })}
         </div>
-        {rows.length > 0 && (
-          <div className="row">
-            <span>Heavier lifts vs. last week</span>
-            <span className="num">{raised.size}</span>
-          </div>
-        )}
-        <p>
-          {!elapsed.some((day) => days[day])
-            ? "Log your first day in Today to see daily averages."
-            : !reviewed
-              ? "Today is still in progress. Your totals update as you log."
-              : hits < reviewed
-                ? "Review missed days and choose a backup for your next busy day."
-                : "Keep your routine and schedule next week’s workouts."}
-        </p>
+        <small>
+          {rows.length} working sets
+          {reviewed > 0 && elapsed.some((date) => days[date])
+            ? " · " + hits + "/" + reviewed + " checklists complete"
+            : ""}
+        </small>
       </section>
-      <details className="details" open={elapsed.some((day) => days[day])}>
-        <summary>Daily averages</summary>
-        {keys.map((k) => {
-          const avg = average(k);
-          return (
-            <div className="row record" key={k}>
-              {fields[k]}
-              <span className="num">
-                {avg === undefined
-                  ? "—"
-                  : k === "water"
-                    ? bottleCount(avg) +
-                      (bottleCount(avg) === "1" ? " bottle" : " bottles")
-                    : avg.toLocaleString(undefined, {
-                        maximumFractionDigits: 1,
-                      }) +
-                      " " +
-                      units[k]}
-              </span>
-            </div>
-          );
-        })}
-        {wt !== undefined && last !== undefined && (
-          <p>Weight change from last week · {(wt - last).toFixed(1)} lb</p>
-        )}
-        <small>Only logged values count toward averages.</small>
-      </details>
+      <section className="trends" aria-label="Daily averages">
+        {(["calories", "protein", "water", "weight"] as const).map((k) => (
+          <WeekMetric
+            key={k}
+            field={k}
+            dates={dates}
+            days={days}
+            avg={average(k)}
+            delta={delta}
+          />
+        ))}
+      </section>
       {rows.length > 0 && (
         <details className="details">
           <summary>Strength this week</summary>
+          {raised.size > 0 && (
+            <small>Heavier lifts vs. last week · {raised.size}</small>
+          )}
           {Array.from(new Set(rows.map((r) => r.exerciseId))).map((id) => {
             const sets = rows.filter((r) => r.exerciseId === id);
             return (
@@ -671,5 +723,153 @@ export function Review({ storage, today, plans, entries }: Props) {
         </details>
       )}
     </>
+  );
+}
+
+const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function WeekMetric({
+  field,
+  dates,
+  days,
+  avg,
+  delta,
+}: {
+  field: Field;
+  dates: string[];
+  days: Record<string, Day>;
+  avg?: number;
+  delta?: number;
+}) {
+  const values = dates.map((date) => days[date]?.[field]);
+  const logged = values.filter((n): n is number => n !== undefined);
+  const weight = field === "weight";
+  const measured = dates.filter(
+    (date) =>
+      days[date]?.[field] !== undefined &&
+      days[date].goals?.[field] !== undefined,
+  );
+  const hits = measured.filter((date) => passed(days[date], field)).length;
+  const format = (n: number) =>
+    field === "water"
+      ? bottleCount(n)
+      : n.toLocaleString(undefined, { maximumFractionDigits: weight ? 1 : 0 });
+  const goals = [...new Set(measured.map((date) => days[date].goals![field]!))];
+  const goal = goals[0];
+  const caption = weight
+    ? "Weekly trend"
+    : !goals.length
+      ? "Daily total"
+      : goals.length > 1
+        ? "Daily targets vary"
+        : (field === "calories" ? format(calorieFloor(goal)) + "–" : "Goal ") +
+          format(goal) +
+          " " +
+          units[field];
+  const max = Math.max(...logged, ...goals, 1);
+  const min = Math.min(...logged);
+  const y = (v: number) =>
+    20 - ((v - (max + min) / 2) / Math.max(2, max - min)) * 30;
+  const note =
+    weight && delta !== undefined
+      ? (delta > 0 ? "+" : "") + delta + " lb vs last week"
+      : measured.length
+        ? hits +
+          "/" +
+          measured.length +
+          (field === "calories" ? " in range" : " at goal")
+        : logged.length + " logged";
+  return (
+    <div className="weekMetric">
+      <div className="row">
+        <h2>{fields[field]}</h2>
+        {avg === undefined ? (
+          <small>No entries</small>
+        ) : (
+          <div className="avg">
+            <small>Avg</small>
+            <strong>
+              {format(avg)}{" "}
+              {field === "water" && avg === 1 ? "bottle" : units[field]}
+            </strong>
+          </div>
+        )}
+      </div>
+      {avg !== undefined && (
+        <>
+          <div
+            className="seven plot"
+            role="img"
+            aria-label={
+              fields[field] +
+              " · " +
+              values
+                .map(
+                  (v, i) =>
+                    weekdays[i] +
+                    " " +
+                    (v === undefined
+                      ? "not logged"
+                      : format(v) + " " + units[field]),
+                )
+                .join(", ")
+            }
+          >
+            {weight && (
+              <svg
+                viewBox="0 0 280 40"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                {values.map((v, i) => {
+                  const previous = values[i - 1];
+                  if (v === undefined || previous === undefined) return null;
+                  return (
+                    <line
+                      key={i}
+                      x1={40 * i - 20}
+                      x2={40 * i + 20}
+                      y1={y(previous)}
+                      y2={y(v)}
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    />
+                  );
+                })}
+              </svg>
+            )}
+            {values.map((v, i) => {
+              const d = days[dates[i]];
+              const state =
+                weight || d?.goals?.[field] === undefined
+                  ? ""
+                  : metricState(d, field);
+              return (
+                <div key={i} aria-hidden="true">
+                  <div className="plotTrack">
+                    {v !== undefined &&
+                      (weight ? (
+                        <i className="point" style={{ top: y(v) }} />
+                      ) : (
+                        <i
+                          className={"column " + state}
+                          style={{
+                            height: v === 0 ? 0 : Math.max(2, (v / max) * 40),
+                          }}
+                        />
+                      ))}
+                  </div>
+                  <span>{v === undefined ? "–" : format(v)}</span>
+                  <div className="weekday">{weekdays[i]}</div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="row plotNote">
+            <small>{caption}</small>
+            <small>{note}</small>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
