@@ -39,7 +39,7 @@ test("pull from the top refreshes Week and History only on release", async ({
       { type, y },
     );
   };
-  for (const tab of ["Week", "History"]) {
+  for (const tab of ["Plan", "Progress"]) {
     await page.getByRole("button", { name: tab, exact: true }).click();
     await page.evaluate(() => window.scrollTo(0, 0));
     const before = reads;

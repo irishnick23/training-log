@@ -22,3 +22,16 @@ Workout states use compact, text-width pills with softly tinted fills and muted 
 
 ## Workout preview
 Schedule rows open a read-only prescription. The Start workout button in the preview and the Up next shortcut express the same explicit intent. Checklist Design's Button review confirmed that the preview labels the action and keeps the Scheduled status visible. The emil-design-eng review of the rendered mobile preview kept the transition immediate and the existing primary control at full width.
+
+## Daily log mobile review
+Checklist Design — Button, Input Field, Loading and Showing input error. Reviewed Today at 320, 390 and 440 CSS pixels with light and dark appearances. Daily fields distinguish empty entries from saved values. Numeric validation runs on blur, clears on refocus and leaves the last valid entry in storage. The workout area distinguishes plan loading from scheduled rest. The weekly review now leaves the unfinished current day out of missed days.
+
+Emil design engineering — checked the rendered checklist, circuit and review. Repeated taps retain immediate press feedback, with no animated layout or hover dependency.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Native progress bar faded into the dark track | Explicit foreground and divider colors | Keep the completed portion visible in both appearances |
+| Number steppers crowded short fields | Direct numeric entry with stable widths | Keep totals legible on small phones |
+| Date competed with the mode switch | Busy day label stays on one line | Preserve a predictable tap target |
+
+Browser checks cover Chromium and WebKit emulation. Physical iPhone keyboard and Home Screen behavior remain unverified.

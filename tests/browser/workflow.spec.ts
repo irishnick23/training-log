@@ -76,6 +76,7 @@ async function connect(page: Page, address = "./") {
   await page.goto(address);
   await page.getByLabel("Fine-grained token").fill("github_pat_fixture");
   await page.getByRole("button", { name: "Connect repository" }).click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Open 2030-W01" }).click();
   return {
     files,
@@ -102,6 +103,9 @@ test("nonlinear lifting survives reopening and a lost acknowledgment", async ({
     .getByRole("button", { name: "Log set", exact: true })
     .first()
     .click();
+  await expect(page.getByText(/^Rest [0-2]:/)).toBeVisible();
+  await page.getByRole("button", { name: "+1 min" }).click();
+  await page.getByRole("button", { name: "Dismiss" }).click();
   await page.getByRole("button", { name: /Fixture squat/ }).click();
   await page.getByRole("button", { name: /Fixture press/ }).click();
   await expect(
@@ -160,7 +164,7 @@ test("running actual times and one-action complex rounds", async ({ page }) => {
   expect(bell.status).toBe("complete");
   expect(bell.rounds[0].movements[0].reps).toBe(3);
   expect(bell.rounds[0].weightLb).toBe(18);
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(
     page.getByRole("button", { name: /Fixture complex/ }),
   ).toBeVisible();
@@ -215,7 +219,7 @@ test("offline shell reopens a local active workout", async ({
     await page.reload();
     await expect(page.getByText(/Offline ·/)).toBeVisible();
     await page.screenshot({ path: info.outputPath("week-offline.png") });
-    await page.getByRole("button", { name: "History", exact: true }).click();
+    await page.getByRole("button", { name: "Progress", exact: true }).click();
     await page.screenshot({ path: info.outputPath("history-offline.png") });
     await page.getByRole("button", { name: "Resume Fixture lift" }).click();
     await page.screenshot({ path: info.outputPath("workout-offline.png") });
@@ -273,9 +277,9 @@ test("mobile views, focusable controls and appearance", async ({
     });
   }
   await audit("week");
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
   await audit("history-empty");
-  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Start workout" }).click();
   await page.getByRole("button", { name: /Fixture press/ }).click();
   await audit("workout");
@@ -290,7 +294,7 @@ test("correcting history preserves a conflicting remote change", async ({
   await page.getByRole("button", { name: "Finish workout" }).click();
   await page.getByRole("button", { name: "Retry sync" }).click();
   await expect(page.getByRole("button", { name: "Retry sync" })).toHaveCount(0);
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
   await page.getByRole("button", { name: /Fixture complex/ }).click();
   const path = repo.writes[0],
     remote = JSON.parse(
@@ -399,7 +403,7 @@ test("previous performance follows exercise identity through a substitution", as
   expect(s.sets[3].status).toBe("skipped");
   expect(s.sets.at(-1).kind).toBe("warmup");
   expect(s.status).toBe("partial");
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
   await page.screenshot({ path: info.outputPath("history-recorded.png") });
 });
 test("slow or unavailable GitHub leaves the local log usable", async ({
@@ -411,14 +415,14 @@ test("slow or unavailable GitHub leaves the local log usable", async ({
   await page.getByRole("button", { name: "Refresh from GitHub" }).click();
   await expect(page.getByText("Checking for a plan…")).toBeVisible();
   await page.screenshot({ path: info.outputPath("week-loading.png") });
-  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(page.getByText("Checking workout history…")).toBeVisible();
   await page.screenshot({ path: info.outputPath("history-loading.png") });
   repo.revoke();
   release();
   await expect(page.getByRole("alert")).toContainText("Replace your token");
   await page.screenshot({ path: info.outputPath("history-error.png") });
-  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Plan unavailable" }),
   ).toBeVisible();
@@ -447,7 +451,7 @@ test("preview leaves no session and legacy accidental starts return to scheduled
     page.getByRole("button", { name: "Finish workout" }),
   ).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("preview.png") });
-  await page.getByRole("button", { name: "← Week" }).click();
+  await page.getByRole("button", { name: "← Plan" }).click();
   await expect(row("Fixture lift")).toContainText("Scheduled");
   const p = readPlan(fixture);
   const old = p.workouts.map((w) => start(p, w));
@@ -477,13 +481,64 @@ test("preview leaves no session and legacy accidental starts return to scheduled
     db.close();
   }, old);
   await page.reload();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Open 2030-W01" }).click();
   await expect(row("Fixture lift")).toContainText("Scheduled");
   await expect(row("Fixture run")).toContainText("Scheduled");
   await expect(row("Fixture complex")).toContainText("In progress");
   await row("Fixture run").click();
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "← Week" }).click();
+  await page.getByRole("button", { name: "← Plan" }).click();
   await expect(row("Fixture run")).toContainText("In progress");
   expect(repo.writes).toHaveLength(0);
+});
+
+test("daily log, targets, circuit and review survive reload", async ({
+  page,
+}, info) => {
+  await connect(page);
+  await page.clock.setFixedTime(new Date("2029-12-31T12:00:00"));
+  await page.reload();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await expect(page.getByText("Fixture lift", { exact: true })).toBeVisible();
+  await button("High-protein breakfast").click();
+  await page.getByLabel("Weight", { exact: true }).fill("172.5");
+  await page.getByText("Daily targets", { exact: true }).click();
+  await page.getByLabel("Target · Protein", { exact: true }).fill("135");
+  await page.getByText("Daily targets", { exact: true }).click();
+  await page.getByLabel("Protein", { exact: true }).fill("140");
+  for (const width of [320, 390, 440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({
+      colorScheme: width === 390 ? "dark" : "light",
+      reducedMotion: "reduce",
+    });
+    await page.screenshot({
+      path: info.outputPath("today-" + width + ".png"),
+      fullPage: true,
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  const audit = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
+  await button("Busy day").click();
+  for (let i = 1; i <= 4; i++) await button("Finish round " + i).click();
+  await page.reload();
+  await expect(page.getByText("Circuit complete")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("busy.png"), fullPage: true });
+  await button("Busy day").click();
+  await expect(page.getByLabel("Weight", { exact: true })).toHaveValue("172.5");
+  await button("Progress").click();
+  await expect(page.getByText("172.5 lb")).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("review.png"),
+    fullPage: true,
+  });
 });

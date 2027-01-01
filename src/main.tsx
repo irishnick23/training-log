@@ -1,3 +1,4 @@
+import { Daily, Review } from "./Daily";
 import { PullRefresh } from "./PullRefresh";
 import { resolveLoads } from "./progression";
 import { StatusBadge } from "./StatusBadge";
@@ -150,6 +151,16 @@ function untouchedPreview(e: Entry) {
   );
 }
 function App() {
+  const [today, date] = useState(localDate(new Date()));
+  useEffect(() => {
+    const tick = () => date(localDate(new Date()));
+    const timer = setInterval(tick, 30000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
   const [updateReady, setUpdateReady] = useState(false);
   useEffect(() => {
     if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
@@ -169,7 +180,7 @@ function App() {
   const [ready, setReady] = useState(false),
     [c, C] = useState<Config>(),
     [setup, S] = useState(false),
-    [view, V] = useState<"Week" | "History">("Week"),
+    [view, V] = useState<"Today" | "Plan" | "Progress">("Today"),
     [plans, P] = useState<Plan[]>([]),
     [entries, E] = useState<Entry[]>([]),
     [week, W] = useState(isoWeek(localDate(new Date()))),
@@ -302,7 +313,17 @@ function App() {
     show(null);
     if (c) void reload(c);
   }
-  const p = plans.find((p) => p.isoWeek === week),
+  const journal = {
+    storage: "daily/" + c?.owner + "/" + c?.repo,
+    today,
+    plans,
+    entries,
+  };
+  const p = plans.find(
+      (p) =>
+        p.isoWeek ===
+        (view === "Today" && !active && !preview ? isoWeek(today) : week),
+    ),
     hist = entries
       .filter((e) => e.s.status !== "active")
       .sort((a, b) => Date.parse(b.s.startedAt) - Date.parse(a.s.startedAt));
@@ -353,8 +374,12 @@ function App() {
   }
   const busyStart = useRef(false);
   const work =
-      p?.workouts.filter((w) => w.type !== "recovery" && w.type !== "rest") ??
-      [],
+      p?.workouts.filter(
+        (w) =>
+          w.type !== "recovery" &&
+          w.type !== "rest" &&
+          w.id !== "optional-bike",
+      ) ?? [],
     finished = work.filter(
       (w) => matches(w) && matches(w).s.status !== "active",
     ).length,
@@ -428,7 +453,7 @@ function App() {
       ) : preview ? (
         <>
           <button className="back" onClick={() => show(null)}>
-            ← Week
+            ← {view}
           </button>
           <h1>{preview.title}</h1>
           <p className="meta">
@@ -560,11 +585,14 @@ function App() {
       ) : (
         <>
           <nav>
-            {(["Week", "History"] as const).map((v) => (
+            {(["Today", "Plan", "Progress"] as const).map((v) => (
               <button
                 key={v}
                 aria-current={view === v ? "page" : undefined}
-                onClick={() => V(v)}
+                onClick={() => {
+                  if (v === "Today") W(isoWeek(today));
+                  V(v);
+                }}
               >
                 {v}
               </button>
@@ -593,7 +621,38 @@ function App() {
               </button>
             </aside>
           )}
-          {view === "Week" ? (
+          {view === "Today" ? (
+            <Daily
+              key={journal.storage + today}
+              {...journal}
+              busy={busy}
+              review={() => V("Progress")}
+              showPlan={() => {
+                const future = plans
+                  .filter(
+                    (x) =>
+                      x.weekStart > today &&
+                      x.workouts.some((y) => y.type === "strength"),
+                  )
+                  .sort((a, b) => a.weekStart.localeCompare(b.weekStart))[0];
+                W(
+                  p?.workouts.some((w) => w.type === "strength")
+                    ? isoWeek(today)
+                    : (future?.isoWeek ?? isoWeek(today)),
+                );
+                V("Plan");
+              }}
+              open={(w) => {
+                W(isoWeek(today));
+                const e = matches(w);
+                if (e) show(e);
+                else {
+                  setPreview(w);
+                  window.scrollTo(0, 0);
+                }
+              }}
+            />
+          ) : view === "Plan" ? (
             <>
               <div className="row">
                 <h1>Week {Number(week.slice(-2))}</h1>
@@ -695,7 +754,8 @@ function App() {
             </>
           ) : (
             <>
-              <h1>History</h1>
+              <Review {...journal} />
+              <h2>History</h2>
               {hist.length === 0 ? (
                 <p>
                   {busy

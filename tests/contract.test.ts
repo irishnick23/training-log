@@ -204,4 +204,25 @@ describe("weekly lift progression", () => {
       exercises: [{ weightLb: 55 }, { weightLb: 60 }],
     });
   });
+
+  it("uses earlier days across different workout IDs and new ranges", () => {
+    const { previous, w, s, resolve, entry } = setup();
+    w.exercises.forEach((e, i) =>
+      Object.assign(
+        e,
+        i ? { repsMin: 10, repsMax: 12 } : { repsMin: 6, repsMax: 8 },
+      ),
+    );
+    s.prescription = structuredClone(w);
+    s.sets.forEach((r, i) => (r.reps = i < 3 ? 8 : 9));
+    const repeat = {
+      ...w,
+      id: "repeat",
+      scheduledDate: "2030-01-05",
+      exercises: w.exercises.map((e) => ({ ...e, weightLb: null })),
+    };
+    previous.workouts.push(repeat);
+    expect(resolve(repeat, [previous], [entry], previous)).toEqual([55, 40]);
+    expect(resolve(repeat, [previous], [], previous)).toEqual([50, 50]);
+  });
 });

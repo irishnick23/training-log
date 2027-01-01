@@ -1,5 +1,5 @@
 import { StatusBadge } from "./StatusBadge";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { Session, SetRow } from "./contract";
 export type Edit = (change: (s: Session) => void) => void;
 export const weights = {
@@ -58,10 +58,41 @@ export function Strength({
   const [open, choose] = useState<string | null>(null),
     [sub, setSub] = useState(""),
     [basis, setBasis] = useState<SetRow["convention"]>("barbellTotal");
+  const [until, rest] = useState(0);
+  const [now, tick] = useState(Date.now);
+  const left = Math.max(0, Math.ceil((until - now) / 1000));
+  const running = left > 0;
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => tick(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [running]);
   const w = s.prescription;
   if (w.type !== "strength") return null;
   return (
     <>
+      {until > 0 && (
+        <div className="restBar row">
+          <strong className="num">
+            {running
+              ? "Rest " +
+                Math.floor(left / 60) +
+                ":" +
+                String(left % 60).padStart(2, "0")
+              : "Ready"}
+          </strong>
+          <div>
+            {left <= 120 && (
+              <button onClick={() => rest(Math.max(Date.now(), until) + 60000)}>
+                +1 min
+              </button>
+            )}
+            <button className="quiet" onClick={() => rest(0)}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
       {w.exercises.map((e) => {
         const rows = s.sets.filter((r) => r.prescriptionId === e.id);
         const active =
@@ -171,7 +202,13 @@ export function Strength({
                       </div>
                       <div className="actions">
                         <button
-                          onClick={() =>
+                          onClick={() => {
+                            if (s.status === "active") {
+                              tick(Date.now());
+                              rest(
+                                r.status === "done" ? 0 : Date.now() + 120000,
+                              );
+                            }
                             edit((d) => {
                               const v = d.sets.find((x) => x.id === r.id)!;
                               if (v.status === "done") {
@@ -182,8 +219,8 @@ export function Strength({
                                 v.status = "done";
                               }
                               mark(d, v.id, v.status);
-                            })
-                          }
+                            });
+                          }}
                         >
                           {r.status === "done" ? "Undo completion" : "Log set"}
                         </button>

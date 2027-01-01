@@ -364,19 +364,48 @@ input::placeholder {
   border-radius: 999px;
   background: #e3e8ec;
   color: #515b62;
-  font: 450 13px/18px Geist, sans-serif;
+  font:
+    450 13px/18px Geist,
+    sans-serif;
   vertical-align: middle;
 }
-.status-badge[data-status="active"] { background: #dae5ef; color: #485e71; }
-.status-badge:is([data-status="done"], [data-status="complete"]) { background: #dfebe2; color: #465d4e; }
-.status-badge:is([data-status="partial"], [data-status="skipped"]) { background: #f0e3da; color: #69564b; }
-.daybutton .status-badge { display: block; margin-top: 4px; }
-.meta .status-badge, .history .status-badge { margin-inline-start: 4px; }
+.status-badge[data-status="active"] {
+  background: #dae5ef;
+  color: #485e71;
+}
+.status-badge:is([data-status="done"], [data-status="complete"]) {
+  background: #dfebe2;
+  color: #465d4e;
+}
+.status-badge:is([data-status="partial"], [data-status="skipped"]) {
+  background: #f0e3da;
+  color: #69564b;
+}
+.daybutton .status-badge {
+  display: block;
+  margin-top: 4px;
+}
+.meta .status-badge,
+.history .status-badge {
+  margin-inline-start: 4px;
+}
 @media (prefers-color-scheme: dark) {
-  .status-badge { background: #30373d; color: #c5cdd3; }
-  .status-badge[data-status="active"] { background: #2e3e4d; color: #c0d2e2; }
-  .status-badge:is([data-status="done"], [data-status="complete"]) { background: #303f35; color: #c2d6c8; }
-  .status-badge:is([data-status="partial"], [data-status="skipped"]) { background: #443932; color: #deccc0; }
+  .status-badge {
+    background: #30373d;
+    color: #c5cdd3;
+  }
+  .status-badge[data-status="active"] {
+    background: #2e3e4d;
+    color: #c0d2e2;
+  }
+  .status-badge:is([data-status="done"], [data-status="complete"]) {
+    background: #303f35;
+    color: #c2d6c8;
+  }
+  .status-badge:is([data-status="partial"], [data-status="skipped"]) {
+    background: #443932;
+    color: #deccc0;
+  }
 }
 
 /* Keep browser reload gestures out of active workouts and forms. */
@@ -395,4 +424,102 @@ html {
 .pull-indicator[data-loading="true"] {
   height: 44px;
   color: var(--active);
+}
+nav button {
+  flex: 1;
+  padding-inline: 5px;
+}
+.dailyField {
+  flex: 1;
+  min-width: 0;
+}
+.dailyField label {
+  min-height: 62px;
+  margin: 0;
+}
+.dailyField input {
+  width: 100px;
+  text-align: right;
+  margin: 0;
+}
+.dailyField [role="alert"] {
+  color: var(--err);
+  padding-bottom: 8px;
+}
+.metric,
+.habit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  width: 100%;
+  padding: 0;
+  min-height: 56px;
+}
+.metric:before,
+.habit:before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  font-size: 14px;
+  line-height: 1;
+}
+.metric.met:before,
+.habit[aria-pressed="true"]:before {
+  content: "✓";
+  background: var(--good);
+  color: var(--bg);
+  border-color: transparent;
+}
+.row button[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--bg);
+}
+.restBar {
+  position: sticky;
+  top: env(safe-area-inset-top, 0);
+  z-index: 2;
+  background: var(--tint);
+  padding: 6px 0 6px 10px;
+  border-radius: 8px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .habit:hover,
+  nav button:hover {
+    background: var(--tint);
+  }
+}
+progress {
+  appearance: none;
+  border: 0;
+  background: var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: var(--line);
+}
+progress::-webkit-progress-value {
+  background: var(--fg);
+}
+progress::-moz-progress-bar {
+  background: var(--fg);
+}
+.dailyField input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.dailyField input {
+  appearance: textfield;
+}
+.details > small {
+  margin-block: 10px;
+}
+.row button[aria-pressed] {
+  white-space: nowrap;
 }
