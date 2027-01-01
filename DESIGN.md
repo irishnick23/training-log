@@ -109,3 +109,13 @@ Emil design engineering review checked repeated taps and Undo with the existing 
 | --- | --- | --- |
 | Mixed water units and a partial final portion | Three full bottles with one increment action | Count each refill consistently |
 | Weekly water average in a different unit | Average in bottles | Compare daily and weekly totals directly |
+
+## Water stepper
+Checklist Design Stepper and Button review covered the 320px light and dark screens. Minus and plus have 46px targets, names for screen readers and a live count. Zero disables minus. The editable center accepts fractions and arrow keys. The goal is a threshold, so additional bottles can still be logged.
+
+Emil design engineering review checked repeated taps, pointer-only hover, reduced motion and the stable footprint at the goal. The same row appears in Busy day.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Separate entry field and second row of actions | One inline minus, count and plus control | Keep the row aligned with other daily metrics |
+| Undo disappeared after reload | Minus works directly on the saved total | Correct an earlier entry at any time that day |

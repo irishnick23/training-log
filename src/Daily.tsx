@@ -105,49 +105,86 @@ function score(d: Day, w: Workout | undefined, entries: Entry[]) {
 }
 const bottleCount = (n: number) =>
   n.toLocaleString(undefined, { maximumFractionDigits: 2 });
-function WaterLog({
-  value,
+function BottleStepper({
+  value = 0,
   target,
   onSave,
 }: {
   value?: number;
   target: number;
-  onSave: (n?: number) => void;
+  onSave: (n: number) => void;
 }) {
-  const [undo, setUndo] = useState<(number | undefined)[]>([]);
-  const current = value ?? 0;
-  const add = (n: number) => {
-    setUndo([...undo, value]);
-    onSave(n);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  const current = Number(value.toFixed(2));
+  const change = (step: number) => {
+    setDraft(null);
+    setError(false);
+    onSave(Math.max(0, Number((value + step).toFixed(10))));
   };
   return (
     <div className="waterLog">
-      <FieldInput
-        k="water"
-        value={value}
-        target={target}
-        onSave={(n) => {
-          setUndo([]);
-          onSave(n);
-        }}
-      />
-      <div className="waterActions">
-        <button onClick={() => add(Number((current + 1).toFixed(10)))}>
-          +1 bottle
-        </button>
-        {undo.length > 0 && (
+      <div className="row">
+        <label htmlFor="bottles">
+          Water<small>26 oz bottles</small>
+        </label>
+        <div role="group" aria-label="Water bottles" className="bottleStepper">
           <button
-            className="quiet"
-            aria-label="Undo water entry"
-            onClick={() => {
-              onSave(undo.at(-1));
-              setUndo(undo.slice(0, -1));
-            }}
+            aria-label="Remove one bottle"
+            disabled={current === 0}
+            onClick={() => change(-1)}
           >
-            Undo
+            −
           </button>
-        )}
+          <div className="bottleCount">
+            <input
+              id="bottles"
+              aria-label="Water (bottles)"
+              aria-describedby="bottleGoal"
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              min="0"
+              max="999999"
+              value={draft ?? current}
+              aria-invalid={error}
+              onFocus={(e) => {
+                setError(false);
+                e.currentTarget.select();
+              }}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                if (e.target.validity.valid && e.target.value !== "")
+                  onSave(e.target.valueAsNumber);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                  e.preventDefault();
+                  change(e.key === "ArrowUp" ? 1 : -1);
+                } else if (e.key === "Enter") e.currentTarget.blur();
+              }}
+              onBlur={(e) => {
+                setError(!e.currentTarget.validity.valid);
+                setDraft(null);
+              }}
+            />
+            <span aria-hidden="true">
+              <strong>{bottleCount(current)}</strong> / {bottleCount(target)}
+            </span>
+          </div>
+          <span className="bottleStatus" id="bottleGoal" role="status">
+            {bottleCount(current)} of {bottleCount(target)} bottles
+          </span>
+          <button aria-label="Add one bottle" onClick={() => change(1)}>
+            +
+          </button>
+        </div>
       </div>
+      {error && (
+        <small role="alert">
+          Use a nonnegative count with up to two decimal places.
+        </small>
+      )}
     </div>
   );
 }
@@ -166,19 +203,11 @@ function FieldInput({
   setting?: boolean;
 }) {
   const [error, set] = useState(false);
-  const display =
-    k === "water" && value !== undefined
-      ? String(Number(value.toFixed(2)))
-      : String(value ?? "");
+  const display = String(value ?? "");
   const [draft, change] = useState(display);
   useEffect(() => change(display), [display]);
   const label = (setting ? "Target · " : "") + fields[k];
-  const step =
-    k === "water" && !setting
-      ? 0.01
-      : ["weight", "water", "sleep"].includes(k)
-        ? 0.1
-        : 1;
+  const step = ["weight", "water", "sleep"].includes(k) ? 0.1 : 1;
   return (
     <div className="dailyField">
       <label className="row">
@@ -186,13 +215,7 @@ function FieldInput({
           {setting && k === "calories" ? "Calorie limit" : fields[k]}
           {k === "water" ? (
             <>
-              {setting ? (
-                <span className="meta"> · bottles</span>
-              ) : (
-                <small aria-live="polite">
-                  {bottleCount(value ?? 0)} / {bottleCount(target!)} bottles
-                </small>
-              )}
+              <span className="meta"> · bottles</span>
               <small>26 fl oz each</small>
             </>
           ) : setting ? (
@@ -480,7 +503,7 @@ export function Daily({
       {tasks(d).map((k) => (
         <div key={k} className={"metric " + (passed(d, k) ? "met" : "")}>
           {k === "water" ? (
-            <WaterLog
+            <BottleStepper
               value={d.water}
               target={goal(d, k)!}
               onSave={(n) => save({ water: n })}

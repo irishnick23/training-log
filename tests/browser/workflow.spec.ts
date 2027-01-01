@@ -827,9 +827,10 @@ test("three full bottles meet the daily goal in Today, Settings and Progress", a
     page.getByRole("button", { name, exact: true });
   await button("Today").click();
   await page.setViewportSize({ width: 320, height: 730 });
-  await expect(page.getByText("0 / 3 bottles")).toBeVisible();
-  for (let i = 0; i < 3; i++) await button("+1 bottle").click();
-  await expect(page.getByText("3 / 3 bottles")).toBeVisible();
+  await expect(page.getByText("0 of 3 bottles")).toBeVisible();
+  await expect(button("Remove one bottle")).toBeDisabled();
+  for (let i = 0; i < 3; i++) await button("Add one bottle").click();
+  await expect(page.getByText("3 of 3 bottles")).toBeVisible();
   await page
     .locator(".waterLog")
     .evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -838,19 +839,27 @@ test("three full bottles meet the daily goal in Today, Settings and Progress", a
     "3",
   );
   await expect(page.locator(".metric.met .waterLog")).toHaveCount(1);
-  await button("Undo water entry").click();
-  await expect(page.getByText("2 / 3 bottles")).toBeVisible();
-  await expect(page.locator(".metric.met .waterLog")).toHaveCount(0);
-  await button("+1 bottle").click();
   await page.reload();
-  await expect(page.getByText("3 / 3 bottles")).toBeVisible();
+  await button("Remove one bottle").click();
+  await expect(page.getByText("2 of 3 bottles")).toBeVisible();
+  await expect(page.locator(".metric.met .waterLog")).toHaveCount(0);
+  await button("Add one bottle").click();
+  await page.reload();
+  await expect(page.getByText("3 of 3 bottles")).toBeVisible();
   await settingsButton(page).click();
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await expect(page.getByLabel("Target · Water (bottles)")).toHaveValue("3");
   await page.screenshot({ path: info.outputPath("goal.png"), fullPage: true });
   await doneButton(page).click();
   await button("Busy day").click();
-  await expect(page.getByText("3 / 3 bottles")).toBeVisible();
+  await expect(page.getByText("3 of 3 bottles")).toBeVisible();
+  await button("Add one bottle").click();
+  await expect(page.getByText("4 of 3 bottles")).toBeVisible();
+  await button("Remove one bottle").click();
+  await page
+    .locator(".waterLog")
+    .evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.screenshot({ path: info.outputPath("dark-stepper.png") });
   await button("Progress").click();
   await expect(page.getByText("3 bottles", { exact: true })).toBeVisible();
 });
@@ -872,14 +881,14 @@ test("old water totals convert once and saved targets reset only on upgrade", as
     ),
   );
   await page.reload();
-  await expect(page.getByText("1 / 3 bottles")).toBeVisible();
+  await expect(page.getByText("1 of 3 bottles")).toBeVisible();
   await settingsButton(page).click();
   await expect(page.getByLabel("Target · Protein")).toHaveValue("133");
   await page.getByLabel("Target · Water (bottles)").fill("4");
   await doneButton(page).click();
   await page.getByLabel("Water (bottles)", { exact: true }).fill("1.5");
   await page.reload();
-  await expect(page.getByText("1.5 / 4 bottles")).toBeVisible();
+  await expect(page.getByText("1.5 of 4 bottles")).toBeVisible();
   await page.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(page.getByText("2.38 bottles")).toBeVisible();
 });

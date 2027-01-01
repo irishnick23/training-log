@@ -927,28 +927,106 @@ i[data-kind="Run"] {
 .waterLog {
   flex: 1;
   min-width: 0;
-  padding: 8px 0 12px;
+  padding: 8px 0;
 }
-.waterActions {
+.waterLog label {
+  margin: 0;
+}
+.waterLog small {
+  font-size: 13px;
+}
+.waterLog [role="alert"] {
+  color: var(--err);
+}
+.bottleStepper {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 6px;
+  border-radius: 14px;
+  background: var(--tint);
+  min-height: 46px;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
-.waterActions button {
-  padding-inline: 10px;
-  font-size: 14px;
+.bottleStepper button {
+  padding: 0;
+  width: 46px;
+  height: 46px;
+  font-size: 23px;
+  font-weight: 450;
+  border: 0;
+  background: transparent;
+  border-radius: 14px;
+  touch-action: manipulation;
 }
-.targets .dailyField:has([aria-live]) {
-  padding-block: 8px;
+.bottleStepper button:disabled {
+  opacity: 0.33;
+}
+.bottleCount {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  min-width: 64px;
+  font:
+    16px GeistMono,
+    monospace;
+  white-space: nowrap;
+}
+.bottleCount span {
+  color: var(--muted);
+  pointer-events: none;
+  font-size: 15px;
+}
+.bottleCount strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+.bottleCount input {
+  appearance: textfield;
+  border: none;
+  background: transparent;
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  min-height: 44px;
+  color: transparent;
+  text-align: center;
+  font-weight: 600;
+}
+.bottleCount input::-webkit-inner-spin-button,
+.bottleCount input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.bottleCount input:focus {
+  background: var(--bg);
+  color: var(--fg);
+}
+.bottleCount:focus-within span {
+  visibility: hidden;
+}
+.bottleStatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
 }
 @media (hover: hover) and (pointer: fine) {
-  .waterActions button:hover {
-    background: var(--tint);
+  .bottleStepper button:enabled:hover {
+    background: var(--line);
   }
 }
-.metric:has(.waterLog)::before {
-  align-self: flex-start;
-  margin-top: 28px;
+.bottleStepper button:enabled:active {
+  background: var(--line);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bottleStepper button {
+    transition: transform 120ms ease-out;
+  }
+  .bottleStepper button:enabled:active {
+    transform: scale(0.94);
+  }
 }
