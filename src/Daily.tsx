@@ -15,7 +15,7 @@ const units = {
   protein: "g",
   calories: "kcal",
   steps: "steps",
-  water: "L",
+  water: "bottles",
   sleep: "h",
 };
 type Field = keyof typeof fields;
@@ -28,16 +28,36 @@ type Day = Values & {
   moved?: boolean;
   goals?: Values;
 };
-type Journal = { targets?: Values; days: Record<string, Day> };
-const defaults: Values = { steps: 10000, water: 2.5, sleep: 7 };
+type Journal = {
+  waterUnit?: "bottles";
+  targets?: Values;
+  days: Record<string, Day>;
+};
+const defaults: Values = { steps: 10000, water: 3, sleep: 7 };
 function dateAt(day: string, delta: number) {
   const d = new Date(day + "T12:00:00");
   d.setDate(d.getDate() + delta);
   return localDate(d);
 }
-function data(key: string): Journal {
+// Older journals stored liters. Convert historical values and their goals together.
+const fromLiters = (n: number) =>
+  Number((n / (26 * 0.0295735295625)).toFixed(10));
+function data(key: string, today: string): Journal {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? '{"days":{}}');
+    const journal: Journal = JSON.parse(
+      localStorage.getItem(key) ?? '{"days":{}}',
+    );
+    if (journal.waterUnit !== "bottles") {
+      if (journal.targets) delete journal.targets.water;
+      for (const [date, day] of Object.entries(journal.days)) {
+        if (day.water !== undefined) day.water = fromLiters(day.water);
+        if (day.goals?.water !== undefined)
+          day.goals.water =
+            date === today ? defaults.water : fromLiters(day.goals.water);
+      }
+      journal.waterUnit = "bottles";
+    }
+    return journal;
   } catch {
     return { days: {} };
   }
@@ -83,11 +103,8 @@ function score(d: Day, w: Workout | undefined, entries: Entry[]) {
     );
   return { count: checks.filter(Boolean).length, total: checks.length };
 }
-// Keep journal values in liters so older days and weekly averages remain comparable.
-const litersPerOz = 0.0295735295625;
-const bottle = 26 * litersPerOz;
-const bottleCount = (liters: number) =>
-  (liters / bottle).toLocaleString(undefined, { maximumFractionDigits: 2 });
+const bottleCount = (n: number) =>
+  n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 function WaterLog({
   value,
   target,
@@ -99,11 +116,6 @@ function WaterLog({
 }) {
   const [undo, setUndo] = useState<(number | undefined)[]>([]);
   const current = value ?? 0;
-  const left = target - current;
-  const partial = left > 0 && left < bottle - 1e-8;
-  const ounces = (left / litersPerOz).toLocaleString(undefined, {
-    maximumFractionDigits: 1,
-  });
   const add = (n: number) => {
     setUndo([...undo, value]);
     onSave(n);
@@ -120,12 +132,9 @@ function WaterLog({
         }}
       />
       <div className="waterActions">
-        <button onClick={() => add(current + bottle)}>+1 bottle</button>
-        {partial && (
-          <button onClick={() => add(target)}>
-            {left / litersPerOz < 0.05 ? "Finish" : "+" + ounces + " oz"}
-          </button>
-        )}
+        <button onClick={() => add(Number((current + 1).toFixed(10)))}>
+          +1 bottle
+        </button>
         {undo.length > 0 && (
           <button
             className="quiet"
@@ -159,14 +168,14 @@ function FieldInput({
   const [error, set] = useState(false);
   const display =
     k === "water" && value !== undefined
-      ? String(Number(value.toFixed(3)))
+      ? String(Number(value.toFixed(2)))
       : String(value ?? "");
   const [draft, change] = useState(display);
   useEffect(() => change(display), [display]);
   const label = (setting ? "Target · " : "") + fields[k];
   const step =
     k === "water" && !setting
-      ? 0.001
+      ? 0.01
       : ["weight", "water", "sleep"].includes(k)
         ? 0.1
         : 1;
@@ -177,13 +186,13 @@ function FieldInput({
           {setting && k === "calories" ? "Calorie limit" : fields[k]}
           {k === "water" ? (
             <>
-              <span className="meta"> · L</span>
-              <small aria-live="polite">
-                {setting
-                  ? "≈ " + bottleCount(value ?? defaults.water!)
-                  : bottleCount(value ?? 0) + " / " + bottleCount(target!)}{" "}
-                bottles
-              </small>
+              {setting ? (
+                <span className="meta"> · bottles</span>
+              ) : (
+                <small aria-live="polite">
+                  {bottleCount(value ?? 0)} / {bottleCount(target!)} bottles
+                </small>
+              )}
               <small>26 fl oz each</small>
             </>
           ) : setting ? (
@@ -204,7 +213,7 @@ function FieldInput({
         <input
           aria-label={
             k === "water"
-              ? label + " (liters)"
+              ? label + " (bottles)"
               : setting && k === "calories"
                 ? "Calorie limit"
                 : label
@@ -249,12 +258,13 @@ type Props = {
   entries: Entry[];
 };
 function useJournal(storage: string, today: string) {
-  const [journal, update] = useState<Journal>(() => data(storage));
+  const [journal, update] = useState<Journal>(() => data(storage, today));
   const [failed, fail] = useState(false);
   const goals = { ...defaults, ...journal.targets };
   const d = { ...journal.days[today], goals };
   function save(patch: Day, targets?: Values) {
-    const next = {
+    const next: Journal = {
+      waterUnit: "bottles",
       targets: targets ?? journal.targets,
       days: { ...journal.days, [today]: { ...d, ...patch } },
     };
@@ -497,7 +507,7 @@ export function Review({ storage, today, plans, entries }: Props) {
     today,
     offset * 7 - ((new Date(today + "T12:00:00").getDay() + 6) % 7),
   );
-  const days = data(storage).days;
+  const days = data(storage, today).days;
   const dates = Array.from({ length: 7 }, (_, i) => dateAt(start, i));
   const plan = plans.find((p) => p.weekStart === start);
   const sessions = dates
@@ -629,11 +639,14 @@ export function Review({ storage, today, plans, entries }: Props) {
               <span className="num">
                 {avg === undefined
                   ? "—"
-                  : avg.toLocaleString(undefined, {
-                      maximumFractionDigits: 1,
-                    }) +
-                    " " +
-                    units[k]}
+                  : k === "water"
+                    ? bottleCount(avg) +
+                      (bottleCount(avg) === "1" ? " bottle" : " bottles")
+                    : avg.toLocaleString(undefined, {
+                        maximumFractionDigits: 1,
+                      }) +
+                      " " +
+                      units[k]}
               </span>
             </div>
           );

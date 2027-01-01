@@ -99,3 +99,13 @@ Emil design engineering review checked repeated entry and the transition to a pa
 | --- | --- | --- |
 | Completion circle centered across the controls | Circle aligned with the measurement | Keep it beside the value on narrow screens |
 | Manual conversion for the last bottle | An action for the remaining ounces | Log the target without rounding to a fourth bottle |
+
+## Three-bottle goal
+Checklist Design review of the light and dark 320px screens confirmed that the total, goal and Settings field use the same bottle unit. The 26 fl oz hint identifies the bottle size. The third tap completes the checklist item.
+
+Emil design engineering review checked repeated taps and Undo with the existing press feedback. Both controls keep their positions at the goal.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Mixed water units and a partial final portion | Three full bottles with one increment action | Count each refill consistently |
+| Weekly water average in a different unit | Average in bottles | Compare daily and weekly totals directly |
