@@ -79,3 +79,13 @@ Emil design engineering review covered full training weeks in light and dark app
 | Week number and list of ISO week links | Calendar month and nearest workout shortcut | Browse by familiar dates |
 | Key only covered the current month | Key includes adjacent visible dates | Explain all visible workout markers |
 | Duplicate action for started workouts | Passive status and one resume or view action | Keep the next tap clear |
+
+## Scheduled breaks and short sessions
+Checklist Design review of the rendered 320px light and dark Today screens confirmed that the prescription and action remain readable on short sessions and scheduled breaks. The Sunday review stays available.
+
+Emil design engineering review checked Busy day and the existing action placement with reduced motion.
+
+| Before | After | Why |
+| --- | --- | --- |
+| A fixed duration accompanied shorter prescriptions | One duration with exercise and set totals | Remove conflicting estimates |
+| Busy day could prompt exercise on planned rest days | The planned break stays visible | Preserve the scheduled rest while simplifying the checklist |

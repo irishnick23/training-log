@@ -233,6 +233,11 @@ export function Daily({
   const { d, save, failed } = useJournal(storage, today);
   const p = plans.find((x) => x.weekStart <= today && x.weekEnd >= today);
   const w = workout(p, today);
+  const rest = p?.workouts.find(
+    (x) =>
+      x.scheduledDate === today && (x.type === "rest" || x.type === "recovery"),
+  );
+  const namedRest = rest && rest.title !== "Rest" ? rest : undefined;
   const session = entries.find(
     ({ s }) => s.planId === p?.id && s.prescription.id === w?.id,
   );
@@ -272,7 +277,7 @@ export function Daily({
         </p>
       )}
       <section className="next">
-        {d.busy && !completed(entries, w) ? (
+        {d.busy && !rest && !completed(entries, w) ? (
           <>
             <small>14 minutes · No equipment</small>
             <h2>
@@ -315,7 +320,11 @@ export function Daily({
           <>
             <small>
               {w.type === "strength"
-                ? w.exercises.length + " exercises · About 40 min"
+                ? w.exercises.length +
+                  " exercises · " +
+                  (/\bmin\b/i.test(w.title)
+                    ? w.exercises.reduce((sum, e) => sum + e.sets, 0) + " sets"
+                    : "About 40 min")
                 : "Scheduled today"}
             </small>
             <h2>{w.title}</h2>
@@ -338,18 +347,21 @@ export function Daily({
                   : "No workout scheduled"}
             </small>
             <h2>
-              {sunday
-                ? "Sunday review"
-                : !p?.workouts.some((x) => x.type === "strength") && upcoming
-                  ? "Next plan · " +
-                    new Date(
-                      upcoming.weekStart + "T12:00:00",
-                    ).toLocaleDateString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                    })
-                  : "Walking & recovery"}
+              {namedRest
+                ? namedRest.title
+                : sunday
+                  ? "Sunday review"
+                  : !p?.workouts.some((x) => x.type === "strength") && upcoming
+                    ? "Next plan · " +
+                      new Date(
+                        upcoming.weekStart + "T12:00:00",
+                      ).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                      })
+                    : "Walking & recovery"}
             </h2>
+            {namedRest?.note && <p>{namedRest.note}</p>}
             <button className="primary" onClick={sunday ? review : showPlan}>
               {sunday ? "Review week" : "View plan"} →
             </button>

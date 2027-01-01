@@ -782,3 +782,39 @@ test("calendar groups full weeks and keeps rest and optional activities together
   await expect(page.getByText("0/5 logged")).toBeVisible();
   expect(repo.writes).toHaveLength(0);
 });
+
+test("Today respects short workouts and named rest days", async ({
+  page,
+}, info) => {
+  const repo = await connect(page);
+  const p = readPlan(fixture);
+  p.workouts[0].title = "Strength · 20 min";
+  p.workouts.push({
+    type: "rest",
+    id: "break",
+    title: "Planned break",
+    note: "No workout scheduled.",
+    scheduledDate: "2030-01-06",
+  });
+  repo.files.set(planPath, {
+    sha: "short",
+    content: Buffer.from(JSON.stringify(p)).toString("base64"),
+  });
+  await refreshSettings(page);
+  await page.clock.setFixedTime(new Date("2029-12-31T12:00:00"));
+  await page.reload();
+  await expect(page.getByText("2 exercises · 4 sets")).toBeVisible();
+  await expect(page.getByText(/About 40 min/)).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 710 });
+  await page.screenshot({ path: info.outputPath("short.png") });
+  await page.clock.setFixedTime(new Date("2030-01-06T12:00:00"));
+  await page.reload();
+  await expect(page.getByText("Planned break")).toBeVisible();
+  await page.getByRole("button", { name: "Busy day" }).click();
+  await expect(page.getByText("No workout scheduled.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Finish round/ })).toHaveCount(
+    0,
+  );
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.screenshot({ path: info.outputPath("break.png") });
+});
