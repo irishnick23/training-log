@@ -89,3 +89,13 @@ Emil design engineering review checked Busy day and the existing action placemen
 | --- | --- | --- |
 | A fixed duration accompanied shorter prescriptions | One duration with exercise and set totals | Remove conflicting estimates |
 | Busy day could prompt exercise on planned rest days | The planned break stays visible | Preserve the scheduled rest while simplifying the checklist |
+
+## Bottle tracking
+Checklist Design review covered the liter field, visible bottle size, labeled increment and Undo controls at 320px in light and dark appearances. Daily targets retain the existing units and show the equivalent count beside the input.
+
+Emil design engineering review checked repeated entry and the transition to a partial final bottle. The main increment keeps its position and uses the existing instantaneous press state.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Completion circle centered across the controls | Circle aligned with the measurement | Keep it beside the value on narrow screens |
+| Manual conversion for the last bottle | An action for the remaining ounces | Log the target without rounding to a fourth bottle |

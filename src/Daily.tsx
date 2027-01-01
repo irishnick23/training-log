@@ -83,6 +83,66 @@ function score(d: Day, w: Workout | undefined, entries: Entry[]) {
     );
   return { count: checks.filter(Boolean).length, total: checks.length };
 }
+// Keep journal values in liters so older days and weekly averages remain comparable.
+const litersPerOz = 0.0295735295625;
+const bottle = 26 * litersPerOz;
+const bottleCount = (liters: number) =>
+  (liters / bottle).toLocaleString(undefined, { maximumFractionDigits: 2 });
+function WaterLog({
+  value,
+  target,
+  onSave,
+}: {
+  value?: number;
+  target: number;
+  onSave: (n?: number) => void;
+}) {
+  const [undo, setUndo] = useState<(number | undefined)[]>([]);
+  const current = value ?? 0;
+  const left = target - current;
+  const partial = left > 0 && left < bottle - 1e-8;
+  const ounces = (left / litersPerOz).toLocaleString(undefined, {
+    maximumFractionDigits: 1,
+  });
+  const add = (n: number) => {
+    setUndo([...undo, value]);
+    onSave(n);
+  };
+  return (
+    <div className="waterLog">
+      <FieldInput
+        k="water"
+        value={value}
+        target={target}
+        onSave={(n) => {
+          setUndo([]);
+          onSave(n);
+        }}
+      />
+      <div className="waterActions">
+        <button onClick={() => add(current + bottle)}>+1 bottle</button>
+        {partial && (
+          <button onClick={() => add(target)}>
+            {left / litersPerOz < 0.05 ? "Finish" : "+" + ounces + " oz"}
+          </button>
+        )}
+        {undo.length > 0 && (
+          <button
+            className="quiet"
+            aria-label="Undo water entry"
+            onClick={() => {
+              onSave(undo.at(-1));
+              setUndo(undo.slice(0, -1));
+            }}
+          >
+            Undo
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function FieldInput({
   k,
   value,
@@ -97,16 +157,36 @@ function FieldInput({
   setting?: boolean;
 }) {
   const [error, set] = useState(false);
-  const [draft, change] = useState(String(value ?? ""));
-  useEffect(() => change(String(value ?? "")), [value]);
+  const display =
+    k === "water" && value !== undefined
+      ? String(Number(value.toFixed(3)))
+      : String(value ?? "");
+  const [draft, change] = useState(display);
+  useEffect(() => change(display), [display]);
   const label = (setting ? "Target · " : "") + fields[k];
-  const step = ["weight", "water", "sleep"].includes(k) ? 0.1 : 1;
+  const step =
+    k === "water" && !setting
+      ? 0.001
+      : ["weight", "water", "sleep"].includes(k)
+        ? 0.1
+        : 1;
   return (
     <div className="dailyField">
       <label className="row">
         <span>
           {setting && k === "calories" ? "Calorie limit" : fields[k]}
-          {setting ? (
+          {k === "water" ? (
+            <>
+              <span className="meta"> · L</span>
+              <small aria-live="polite">
+                {setting
+                  ? "≈ " + bottleCount(value ?? defaults.water!)
+                  : bottleCount(value ?? 0) + " / " + bottleCount(target!)}{" "}
+                bottles
+              </small>
+              <small>26 fl oz each</small>
+            </>
+          ) : setting ? (
             k === "steps" ? null : (
               <span className="meta"> · {units[k]}</span>
             )
@@ -122,7 +202,13 @@ function FieldInput({
           )}
         </span>
         <input
-          aria-label={setting && k === "calories" ? "Calorie limit" : label}
+          aria-label={
+            k === "water"
+              ? label + " (liters)"
+              : setting && k === "calories"
+                ? "Calorie limit"
+                : label
+          }
           type="number"
           inputMode={step === 1 ? "numeric" : "decimal"}
           min={setting || k === "weight" ? step : 0}
@@ -383,12 +469,20 @@ export function Daily({
       )}
       {tasks(d).map((k) => (
         <div key={k} className={"metric " + (passed(d, k) ? "met" : "")}>
-          <FieldInput
-            k={k}
-            value={d[k]}
-            target={goal(d, k)}
-            onSave={(n) => save({ [k]: n })}
-          />
+          {k === "water" ? (
+            <WaterLog
+              value={d.water}
+              target={goal(d, k)!}
+              onSave={(n) => save({ water: n })}
+            />
+          ) : (
+            <FieldInput
+              k={k}
+              value={d[k]}
+              target={goal(d, k)}
+              onSave={(n) => save({ [k]: n })}
+            />
+          )}
         </div>
       ))}
       <button className="history" onClick={review}>

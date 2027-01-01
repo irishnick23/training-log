@@ -923,3 +923,32 @@ i[data-kind="Run"] {
     margin: 6px 0 10px;
   }
 }
+
+.waterLog {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0 12px;
+}
+.waterActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.waterActions button {
+  padding-inline: 10px;
+  font-size: 14px;
+}
+.targets .dailyField:has([aria-live]) {
+  padding-block: 8px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .waterActions button:hover {
+    background: var(--tint);
+  }
+}
+.metric:has(.waterLog)::before {
+  align-self: flex-start;
+  margin-top: 28px;
+}

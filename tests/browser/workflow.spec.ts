@@ -818,3 +818,38 @@ test("Today respects short workouts and named rest days", async ({
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.screenshot({ path: info.outputPath("break.png") });
 });
+
+test("water tracks whole bottles, the remaining portion and custom goals", async ({
+  page,
+}, info) => {
+  await connect(page);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Today").click();
+  await page.setViewportSize({ width: 320, height: 730 });
+  await expect(page.getByText("0 / 3.25 bottles")).toBeVisible();
+  for (let i = 0; i < 3; i++) await button("+1 bottle").click();
+  await expect(page.getByText("3 / 3.25 bottles")).toBeVisible();
+  await page
+    .locator(".waterLog")
+    .evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.screenshot({ path: info.outputPath("bottles.png") });
+  await button("+6.5 oz").click();
+  await expect(page.getByLabel("Water (liters)", { exact: true })).toHaveValue(
+    "2.5",
+  );
+  await expect(page.locator(".metric.met .waterLog")).toHaveCount(1);
+  await button("Undo water entry").click();
+  await page.reload();
+  await expect(page.getByText("3 / 3.25 bottles")).toBeVisible();
+  await settingsButton(page).click();
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.getByLabel("Target · Water (liters)").fill("3");
+  await expect(page.getByText("≈ 3.9 bottles")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("goal.png"), fullPage: true });
+  await doneButton(page).click();
+  await button("Busy day").click();
+  await expect(page.getByText("3 / 3.9 bottles")).toBeVisible();
+  await page.getByLabel("Water (liters)", { exact: true }).fill("1.5");
+  await expect(page.getByText("1.95 / 3.9 bottles")).toBeVisible();
+});

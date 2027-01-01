@@ -9,6 +9,8 @@ Use owner irishnick23 and repository training-data. Create a fine-grained GitHub
 ## Today
 The app opens on the local date. Daily targets and totals stay in this browser on this device, separately for each connected repository. They are entered manually and clearing site data removes them. Set personal calorie and protein goals under Settings → Daily targets. Blank goals count a logged value. Busy day offers a four-round alternative or a deferral. Open Plan to perform the original session later. A backup never writes lifting results. Progress shows weekly averages from entered days, confirmed sets and history. Weekly reviews exclude today until its checklist is complete.
 
+Water targets and totals use liters with a 26 US fl oz bottle equivalent. Tap +1 bottle for a full bottle. When less than one remains, the ounce button logs the exact remaining volume. Undo reverses quick entries until leaving the screen or editing the liter field.
+
 ## Train
 Tap a scheduled workout to preview its prescription. Start workout begins the session and records its start time. The Up next shortcut starts it directly. You may perform it on a different date. Open any exercise, adjust the proposed numbers if needed, then tap Log set. For rep ranges the proposed count is the lower bound. Change exercise applies a substitution to outstanding sets. Complex rounds take one tap. Run intervals can all be recorded afterwards. Open Time and notes to correct actual times. Finish workout saves a partial result when prescribed work is outstanding. History lets you correct the same session.
 
