@@ -21,6 +21,8 @@ import {
   items,
   refresh,
   sync,
+  syncJournal,
+  journalKey,
   save,
   type Config,
   type Entry,
@@ -189,6 +191,25 @@ function App() {
     running = useRef<Config | null>(null),
     generation = useRef(0),
     abortWrite = useRef(false);
+  const [dailyError, setDailyError] = useState("");
+  const [dailyStatus, setDailyStatus] = useState("On this device");
+  const [, redraw] = useState(0);
+  async function sendDaily(conf: Config) {
+    const gen = generation.current;
+    try {
+      const synced = await syncJournal(conf);
+      if (gen !== generation.current) return;
+      setDailyError("");
+      setDailyStatus(synced ? "Synced to GitHub" : "Waiting to sync");
+      redraw((n) => n + 1);
+    } catch (err) {
+      if (gen !== generation.current) return;
+      setDailyError(
+        err instanceof Error ? err.message : "Try again when online.",
+      );
+      setDailyStatus("Sync failed");
+    }
+  }
   async function load(conf: Config) {
     const gen = generation.current;
     const [p, e] = await Promise.all([
@@ -222,6 +243,7 @@ function App() {
       await load(conf);
       if (navigator.onLine) {
         await sync(conf);
+        await sendDaily(conf);
         await refresh(conf);
       }
     } catch (e) {
@@ -241,7 +263,24 @@ function App() {
   }, []);
   useEffect(() => {
     if (!c) return;
+    setDailyError("");
+    setDailyStatus("On this device");
     void reload(c);
+    let timer: number | undefined;
+    const edit = (event: Event) => {
+      if ((event as CustomEvent).detail !== journalKey(c)) return;
+      redraw((n) => n + 1);
+      setDailyStatus("Waiting to sync");
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (navigator.onLine) void sendDaily(c);
+      }, 750);
+    };
+    const changed = (event: StorageEvent) => {
+      if (event.key === journalKey(c)) redraw((n) => n + 1);
+    };
+    window.addEventListener("journal-edit", edit);
+    window.addEventListener("storage", changed);
     const again = () => {
       O(!navigator.onLine);
       if (document.visibilityState === "visible") {
@@ -254,6 +293,9 @@ function App() {
     document.addEventListener("visibilitychange", again);
     return () => {
       generation.current++;
+      clearTimeout(timer);
+      window.removeEventListener("journal-edit", edit);
+      window.removeEventListener("storage", changed);
       window.removeEventListener("online", again);
       window.removeEventListener("offline", again);
       document.removeEventListener("visibilitychange", again);
@@ -308,7 +350,7 @@ function App() {
     if (c) void reload(c);
   }
   const journal = {
-    storage: "daily/" + c?.owner + "/" + c?.repo,
+    storage: c ? journalKey(c) : "",
     today,
     plans,
     entries,
@@ -433,6 +475,14 @@ function App() {
           {message}
         </p>
       )}
+      {c && dailyError && dailyError !== message && !offline && (
+        <aside className="notice">
+          <p role="alert">Daily checklist couldn’t sync. {dailyError}</p>
+          <button disabled={busy} onClick={() => void reload(c)}>
+            Retry checklist sync
+          </button>
+        </aside>
+      )}
       {offline && (
         <p role="status" className="notice">
           Offline · Changes save on this device
@@ -509,7 +559,7 @@ function App() {
                 <path d="M20 10A8 8 0 1 0 19 16M20 4v6h-6" />
               </svg>
             </button>
-            {refreshed && !busy && !message && !offline && (
+            {refreshed && !busy && !dailyError && !message && !offline && (
               <small role="status">Refresh complete</small>
             )}
           </section>
@@ -721,6 +771,7 @@ function App() {
               key={journal.storage + today}
               {...journal}
               busy={busy}
+              syncStatus={offline ? "On this device" : dailyStatus}
               review={() => V("Progress")}
               showPlan={() => {
                 const future = plans

@@ -1,4 +1,6 @@
+import { cached, checklistFile, empty, merge } from "./journal";
 import {
+  localDate,
   readSession,
   session,
   type Session,
@@ -272,5 +274,66 @@ export function resolveConflict(
       sync: keepLocal ? "pending" : "synced",
       error: undefined,
     };
+  });
+}
+
+export function journalKey(c: Config) {
+  return "daily/" + c.owner + "/" + c.repo;
+}
+
+export async function syncJournal(c: Config) {
+  return navigator.locks.request("workout-sync-" + prefix(c), async () => {
+    const key = journalKey(c),
+      path = "daily/checklist.json";
+    let file;
+    try {
+      file = await read(c, path);
+    } catch (err) {
+      if ((err as { status: number }).status !== 404) throw err;
+    }
+    let remote = empty;
+    if (file) {
+      try {
+        remote = checklistFile.parse(unpack(file.content)).journal;
+      } catch {
+        throw Error(
+          "Can’t read daily/checklist.json. Your local entries are safe.",
+        );
+      }
+    }
+    const today = localDate(new Date());
+    const { base = empty, ...local } = cached(key, today);
+    if (!file && JSON.stringify(base) !== JSON.stringify(empty))
+      throw Error("Checklist missing from GitHub. Check repository access.");
+    const journal = merge(base, local, remote);
+    if (JSON.stringify(journal) !== JSON.stringify(remote)) {
+      const payload = checklistFile.parse({
+        version: 1,
+        units: {
+          weight: "lb",
+          protein: "g",
+          calories: "kcal",
+          steps: "steps",
+          water: "26 US fl oz bottles",
+          sleep: "h",
+        },
+        journal,
+      });
+      await api(c, "/contents/" + path, {
+        method: "PUT",
+        body: JSON.stringify({
+          message: "Update daily checklist",
+          branch: c.branch,
+          content: btoa(bytes(JSON.stringify(payload, null, 2) + "\n")),
+          ...(file ? { sha: file.sha } : {}),
+        }),
+      });
+    }
+    // Preserve edits made while GitHub was acknowledging the write.
+    const { base: _base, ...latest } = cached(key, today);
+    const next = merge(local, latest, journal);
+    const value = JSON.stringify({ ...next, base: journal });
+    if (localStorage.getItem(key) !== value) localStorage.setItem(key, value);
+    return JSON.stringify(next) === JSON.stringify(journal);
   });
 }

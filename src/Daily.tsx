@@ -1,3 +1,4 @@
+import { cached, data, defaults, type Day, type Values } from "./journal";
 import { useState, useEffect } from "react";
 import { localDate, type Plan, type Workout } from "./contract";
 import type { Entry } from "./storage";
@@ -20,47 +21,10 @@ const units = {
 };
 type Field = keyof typeof fields;
 const keys = Object.keys(fields) as Field[];
-type Values = Partial<Record<Field, number>>;
-type Day = Values & {
-  busy?: boolean;
-  breakfast?: boolean;
-  rounds?: number;
-  moved?: boolean;
-  goals?: Values;
-};
-type Journal = {
-  waterUnit?: "bottles";
-  targets?: Values;
-  days: Record<string, Day>;
-};
-const defaults: Values = { steps: 10000, water: 3, sleep: 7 };
 function dateAt(day: string, delta: number) {
   const d = new Date(day + "T12:00:00");
   d.setDate(d.getDate() + delta);
   return localDate(d);
-}
-// Older journals stored liters. Convert historical values and their goals together.
-const fromLiters = (n: number) =>
-  Number((n / (26 * 0.0295735295625)).toFixed(10));
-function data(key: string, today: string): Journal {
-  try {
-    const journal: Journal = JSON.parse(
-      localStorage.getItem(key) ?? '{"days":{}}',
-    );
-    if (journal.waterUnit !== "bottles") {
-      if (journal.targets) delete journal.targets.water;
-      for (const [date, day] of Object.entries(journal.days)) {
-        if (day.water !== undefined) day.water = fromLiters(day.water);
-        if (day.goals?.water !== undefined)
-          day.goals.water =
-            date === today ? defaults.water : fromLiters(day.goals.water);
-      }
-      journal.waterUnit = "bottles";
-    }
-    return journal;
-  } catch {
-    return { days: {} };
-  }
 }
 function goal(d: Day, k: Field) {
   return k === "steps" && d.busy
@@ -281,23 +245,29 @@ type Props = {
   entries: Entry[];
 };
 function useJournal(storage: string, today: string) {
-  const [journal, update] = useState<Journal>(() => data(storage, today));
+  const journal = data(storage, today);
   const [failed, fail] = useState(false);
-  const goals = { ...defaults, ...journal.targets };
-  const d = { ...journal.days[today], goals };
+  const d = {
+    ...journal.days[today],
+    goals: { ...defaults, ...journal.targets },
+  };
   function save(patch: Day, targets?: Values) {
-    const next: Journal = {
-      waterUnit: "bottles",
-      targets: targets ?? journal.targets,
-      days: { ...journal.days, [today]: { ...d, ...patch } },
-    };
     try {
+      const next = cached(storage, today);
+      if (targets) next.targets = targets;
+      next.days[today] = {
+        ...next.days[today],
+        ...patch,
+        goals: { ...defaults, ...next.targets },
+      };
       localStorage.setItem(storage, JSON.stringify(next));
       fail(false);
+      window.dispatchEvent(
+        new CustomEvent("journal-edit", { detail: storage }),
+      );
     } catch {
       fail(true);
     }
-    update(next);
   }
   return { journal, d, save, failed };
 }
@@ -310,8 +280,8 @@ export function DailyTargets({
     <section className="targets">
       <h2>Daily targets</h2>
       <small>
-        Saved automatically on this device. Leave protein or calories blank to
-        track totals without a goal.
+        Targets sync to GitHub. Leave protein or calories blank to track totals
+        without a goal.
       </small>
       {failed && (
         <p role="alert">
@@ -342,11 +312,13 @@ export function Daily({
   open,
   showPlan,
   review,
+  syncStatus,
   busy,
 }: Props & {
   open: (w: Workout) => void;
   showPlan: () => void;
   review: () => void;
+  syncStatus: string;
   busy: boolean;
 }) {
   const { d, save, failed } = useJournal(storage, today);
@@ -489,7 +461,7 @@ export function Daily({
       </section>
       <div className="row">
         <h2>{d.busy ? "Essentials" : "Daily log"}</h2>
-        <small>On this device</small>
+        <small role="status">{failed ? "Save failed" : syncStatus}</small>
       </div>
       {!d.busy && (
         <button
@@ -677,7 +649,7 @@ export function Review({ storage, today, plans, entries }: Props) {
         {wt !== undefined && last !== undefined && (
           <p>Weight change from last week · {(wt - last).toFixed(1)} lb</p>
         )}
-        <small>Only logged values on this device count toward averages.</small>
+        <small>Only logged values count toward averages.</small>
       </details>
       {rows.length > 0 && (
         <details className="details">

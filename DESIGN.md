@@ -119,3 +119,14 @@ Emil design engineering review checked repeated taps, pointer-only hover, reduce
 | --- | --- | --- |
 | Separate entry field and second row of actions | One inline minus, count and plus control | Keep the row aligned with other daily metrics |
 | Undo disappeared after reload | Minus works directly on the saved total | Correct an earlier entry at any time that day |
+
+## Daily checklist sync
+
+Checklist Design review of the 320px browser captures covered Button, Loading, Input Field and Showing input error. The existing inputs retain labels, units and blur validation. Sync status sits beside Daily log. Failed sync offers a retry without blocking edits. The expired credential test caught two identical alerts, now shown once.
+
+Emil design engineering review covered the error notice and the saved state. The retry button uses the existing press feedback and reduced-motion rules. The status changes in place without animation.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Local-only caption | Waiting, synced or failed status | Show when another device can read the log |
+| Retry button touched the error copy | 8px gap above the button | Separate the message from the action on small screens |

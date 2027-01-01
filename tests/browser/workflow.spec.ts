@@ -892,3 +892,68 @@ test("old water totals convert once and saved targets reset only on upgrade", as
   await page.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(page.getByText("2.38 bottles")).toBeVisible();
 });
+
+test("daily sync migrates, retries a lost acknowledgment, merges offline edits and restores", async ({
+  page,
+}, info) => {
+  const repo = await connect(page);
+  const path = "daily/checklist.json";
+  const read = () =>
+    JSON.parse(Buffer.from(repo.files.get(path)!.content, "base64").toString());
+  await page.clock.setFixedTime(new Date("2030-01-01T12:00:00"));
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "daily/irishnick23/training-data",
+      JSON.stringify({
+        waterUnit: "bottles",
+        targets: { protein: 135 },
+        days: {
+          "2029-12-31": { steps: 9400 },
+          "2030-01-01": { water: 1, weight: 170, goals: { protein: 135 } },
+        },
+      }),
+    ),
+  );
+  await page.reload();
+  const retry = page.getByRole("button", { name: "Retry checklist sync" });
+  await expect(retry).toBeEnabled();
+  await page.setViewportSize({ width: 320, height: 730 });
+  await page.screenshot({ path: info.outputPath("retry.png") });
+  await retry.click();
+  await expect(page.getByText("Synced to GitHub")).toBeVisible();
+  expect(repo.writes).toEqual([path]);
+  const remote = read();
+  expect(remote.journal.days["2029-12-31"].steps).toBe(9400);
+  expect(remote.journal.targets.protein).toBe(135);
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: "Add one bottle" }).click();
+  await page.getByLabel("Weight", { exact: true }).fill("");
+  await page.getByRole("button", { name: "High-protein breakfast" }).click();
+  remote.journal.days["2030-01-01"].steps = 8000;
+  repo.files.set(path, {
+    sha: "other",
+    content: Buffer.from(JSON.stringify(remote)).toString("base64"),
+  });
+  await page.context().setOffline(false);
+  await expect.poll(() => repo.writes.length).toBe(2);
+  const day = read().journal.days["2030-01-01"];
+  expect(day).toMatchObject({ steps: 8000, water: 2, breakfast: true });
+  expect(day.weight).toBeUndefined();
+  await expect(page.getByText("Synced to GitHub")).toBeVisible();
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByText("2 of 3 bottles")).toBeVisible();
+  await expect(page.getByLabel("Steps", { exact: true })).toHaveValue("8000");
+  await page.getByRole("button", { name: "Add one bottle" }).click();
+  await expect.poll(() => read().journal.days["2030-01-01"].water).toBe(3);
+  await expect(page.getByText("Synced to GitHub")).toBeVisible();
+  await page.locator(".waterLog").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("synced.png") });
+  repo.files.set(path, { sha: "malformed", content: "e30=" });
+  await refreshSettings(page);
+  await expect(page.getByRole("alert")).toContainText(
+    "Can’t read daily/checklist.json",
+  );
+  await expect(page.getByText("3 of 3 bottles")).toBeVisible();
+  expect(repo.writes).toEqual([path, path, path]);
+});
